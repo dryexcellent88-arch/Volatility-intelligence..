@@ -1,0 +1,1788 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>APEX — Volatility Index Auto-Scanner & Digit Signal Terminal</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tone.js for Web Audio Signal Alerts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            apex: {
+              bg: '#070b14',
+              nav: '#0b1120',
+              card: '#0f172a',
+              panel: '#152038',
+              border: '#1e2d4d',
+              blue: '#2563eb',
+              cyan: '#06b6d4',
+              emerald: '#10b981',
+              rose: '#f43f5e',
+              amber: '#f59e0b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #070b14;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    /* Institutional dark navy card styling */
+    .apex-card {
+      background: linear-gradient(180deg, #111b33 0%, #0d1528 100%);
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      border-radius: 16px;
+      box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.55);
+    }
+
+    .apex-header {
+      background: radial-gradient(circle at 30% 50%, #162447 0%, #0b1120 65%, #070b14 100%);
+      border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+    }
+
+    /* Custom thin scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e2d4d;
+      border-radius: 9999px;
+    }
+
+    /* Smooth SVG arc & bar transitions */
+    .gauge-arc {
+      transition: stroke-dasharray 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .freq-bar {
+      transition: height 0.32s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+    }
+    .algo-fill {
+      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* High confidence signal pulse */
+    @keyframes signalGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35), 0 12px 30px -8px rgba(0, 0, 0, 0.6); }
+      50% { box-shadow: 0 0 22px 2px rgba(16, 185, 129, 0.45), 0 12px 30px -8px rgba(0, 0, 0, 0.6); }
+    }
+    .strong-signal-glow {
+      animation: signalGlow 2s infinite;
+      border-color: rgba(16, 185, 129, 0.55) !important;
+    }
+
+    /* Radar sweep line */
+    @keyframes radarPing {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      70% { transform: scale(1.45); opacity: 0; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+    .radar-ring {
+      animation: radarPing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-blue-600 selection:text-white">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="apex-header sticky top-0 z-40 px-3.5 sm:px-6 py-3 flex items-center justify-between gap-2 backdrop-blur-md">
+    <div class="flex items-center gap-3">
+      <!-- Brand Logo & Radar Indicator -->
+      <div class="relative flex items-center justify-center w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-500/40">
+        <span class="radar-ring absolute inset-0 rounded-xl border border-blue-400"></span>
+        <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-base sm:text-lg font-extrabold tracking-wider text-white">APEX <span class="text-blue-500">QUANT</span></span>
+          <span id="feedStatusBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1.5">
+            <span id="feedDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="feedStatusText">CONNECTING...</span>
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 hidden sm:block">11-Index Real-Time Volatility Auto-Scanner & DIGITMATCH Engine</p>
+      </div>
+    </div>
+
+    <!-- Mode switch: Demo uses synthetic data/paper trades; Live uses Deriv market data -->
+    <div class="flex items-center gap-1 rounded-xl border border-slate-700 bg-[#090f1d] p-1" aria-label="Application mode">
+      <button id="demoModeBtn" onclick="switchAppMode('demo')" class="rounded-lg bg-purple-600 px-3 py-2 text-[11px] font-extrabold text-white">DEMO</button>
+      <button id="liveModeBtn" onclick="switchAppMode('live')" class="rounded-lg px-3 py-2 text-[11px] font-extrabold text-slate-400">LIVE</button>
+    </div>
+
+    <!-- Right Action Bar: Audio Toggle, Connect Deriv Button, Live Clock -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- Audio Chime Toggle -->
+      <button id="audioToggleBtn" onclick="toggleAudio()" title="Toggle Signal Audio Alerts" class="p-2 rounded-xl bg-[#152038] border border-slate-700/80 text-slate-400 hover:text-white active:scale-95 transition">
+        <svg id="audioIconOff" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+        <svg id="audioIconOn" class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+      </button>
+
+      <!-- Connect Deriv Account Button -->
+      <button id="connectDerivBtn" onclick="toggleAccountModal(true)" class="hidden px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-600/25 flex items-center gap-1.5 active:scale-95 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+        </svg>
+        <span id="headerAccountLabel">Connect Deriv</span>
+      </button>
+
+      <!-- Digital Clock -->
+      <div id="liveClock" class="hidden md:block bg-[#152038] border border-slate-700/70 px-3 py-1.5 rounded-xl font-mono text-xs font-bold text-blue-400">
+        00:00:00
+      </div>
+    </div>
+  </header>
+
+  <div id="modeNotice" class="border-b border-purple-500/20 bg-purple-950/30 px-4 py-2 text-center text-[11px] font-semibold text-purple-200">
+    DEMO MODE · Simulated ticks and paper trading only. No real money is used.
+  </div>
+
+  <!-- NON-BLOCKING TOAST NOTIFICATION BANNER -->
+  <div id="toastBanner" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-96 z-50 hidden transform transition-all duration-300">
+    <div id="toastInner" class="bg-[#0f172a] border border-blue-500/50 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-start gap-3">
+      <span id="toastIcon" class="text-lg">⚡</span>
+      <div class="flex-1 text-xs">
+        <p id="toastTitle" class="font-bold text-sm text-white">Notification</p>
+        <p id="toastMsg" class="text-slate-300 mt-0.5 leading-relaxed"></p>
+      </div>
+      <button onclick="hideToast()" class="text-slate-400 hover:text-white p-1">✕</button>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 pt-4 pb-10 space-y-5">
+
+    <!-- SECTION 1: MULTI-MARKET AUTO-SCANNER RADAR MATRIX -->
+    <section class="apex-card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+          <h2 class="text-sm sm:text-base font-extrabold text-white tracking-tight">Live Volatility Auto-Scanner (11 Indices)</h2>
+          <span id="scannedTickCounter" class="text-[11px] font-mono bg-[#152038] text-blue-300 px-2 py-0.5 rounded-md border border-blue-500/20">
+            0 ticks scanned
+          </span>
+        </div>
+
+        <!-- Scanner Controls: Auto-Switch Toggle & Confidence Threshold -->
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Confidence Threshold Selector -->
+          <div class="flex items-center gap-1.5 bg-[#152038] px-2.5 py-1.5 rounded-xl border border-slate-700/70">
+            <span class="text-[11px] text-slate-400 font-semibold">Min Alert:</span>
+            <select id="thresholdSelect" onchange="updateThreshold()" class="bg-transparent text-xs font-mono font-bold text-emerald-400 focus:outline-none cursor-pointer">
+              <option value="62" class="bg-[#0f172a]">62%</option>
+              <option value="68" selected class="bg-[#0f172a]">68%</option>
+              <option value="74" class="bg-[#0f172a]">74%</option>
+              <option value="80" class="bg-[#0f172a]">80%</option>
+            </select>
+          </div>
+
+          <!-- Auto-Switch to Best Signal Toggle -->
+          <button id="autoSwitchBtn" onclick="toggleAutoSwitch()" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition active:scale-95">
+            <span id="autoSwitchDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span>Auto-Focus Best: <strong id="autoSwitchState">ON</strong></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Ranked Scanner Cards Strip / Responsive Grid -->
+      <div id="scannerGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5">
+        <!-- Dynamically populated with all 11 ranked Volatility Indices -->
+      </div>
+    </section>
+
+    <!-- SECTION 2: PRIMARY ANALYTICS & SIGNAL STAGE (12-COL GRID) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- LEFT / CENTER COLUMN (7 cols on lg): Active Signal, Gauge, Frequency Chart, Rolling Tape -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- ACTIVE PREDICTION SIGNAL HERO CARD -->
+        <section id="signalHeroCard" class="apex-card p-5 relative overflow-hidden transition-all">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <!-- Left: Market + Strategy Trigger -->
+            <div class="space-y-1.5">
+              <div class="flex items-center gap-2">
+                <span id="activeMarketBadge" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-mono text-xs font-extrabold tracking-wide">
+                  1HZ100V
+                </span>
+                <span id="activeMarketName" class="text-sm font-bold text-slate-200">Volatility 100 (1s)</span>
+                <span id="lockBadge" class="hidden text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  Locked
+                </span>
+              </div>
+
+              <div class="flex items-baseline gap-2 pt-1">
+                <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Live Spot:</span>
+                <span id="heroSpotPrice" class="font-mono text-lg sm:text-xl font-extrabold text-white">---.--</span>
+                <span id="heroLastDigit" class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-800 text-cyan-400 border border-slate-700">
+                  Last: -
+                </span>
+              </div>
+
+              <p id="signalTriggerText" class="text-xs font-medium text-emerald-400 flex items-center gap-1.5 pt-1">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span>Scanning tick entropy & streak convergence...</span>
+              </p>
+            </div>
+
+            <!-- Right: Glowing Predicted Digit Orb + Confidence -->
+            <div class="flex items-center gap-3.5 bg-[#090f1d] border border-slate-800 px-4 py-3 rounded-2xl ml-auto sm:ml-0">
+              <div class="text-right">
+                <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Predicted Match</span>
+                <span id="heroConfidenceText" class="font-mono text-xl font-extrabold text-emerald-400">--%</span>
+                <span id="signalWindowText" class="block text-[10px] font-mono text-amber-400 mt-0.5">Valid: 1–3 Ticks</span>
+              </div>
+              <div id="predictedDigitOrb" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 border-2 border-blue-400/60 flex items-center justify-center font-mono text-3xl font-black text-white shadow-lg shadow-blue-600/30">
+                -
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Action Bar: Strategy Filter + 1-Tap Trade Execution -->
+          <div class="mt-4 pt-4 border-t border-slate-800/90 flex flex-wrap items-center justify-between gap-3">
+            <!-- Strategy Mode Selector -->
+            <div class="flex items-center gap-1.5 bg-[#090f1d] p-1 rounded-xl border border-slate-800">
+              <button onclick="setStrategyFilter('hybrid')" id="strat-hybrid" class="strat-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-blue-600 text-white transition">
+                Stat Hybrid
+              </button>
+              <button onclick="setStrategyFilter('cold')" id="strat-cold" class="strat-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">
+                Cold Reversal
+              </button>
+              <button onclick="setStrategyFilter('hot')" id="strat-hot" class="strat-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition">
+                Hot Momentum
+              </button>
+            </div>
+
+            <!-- 1-Tap Execute Trade Controls -->
+            <div class="flex items-center gap-2">
+              <div class="flex items-center bg-[#090f1d] border border-slate-700 rounded-xl px-2.5 py-1.5">
+                <span class="text-[11px] text-slate-400 font-bold mr-1">$</span>
+                <input id="tradeStakeInput" type="number" min="0.35" step="0.5" value="1.00" aria-label="Trade Stake Amount" class="w-14 bg-transparent font-mono text-xs font-bold text-white focus:outline-none" />
+              </div>
+              <button onclick="executeMatchesTrade()" id="executeTradeBtn" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-lg shadow-emerald-600/25 active:scale-95 transition flex items-center gap-1.5">
+                <span id="executeLabel">Place Match</span>
+                <span id="btnDigitTag" class="font-mono bg-black/25 px-1.5 py-0.5 rounded text-[11px]">-</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- DIGIT FREQUENCY BAR CHART CARD (0 - 9) -->
+        <section class="apex-card p-5 relative">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-white">Digit Frequency Distribution</h3>
+              <p class="text-[11px] text-slate-400">Tap or hover any digit bar (0–9) to inspect miss streak & exact %</p>
+            </div>
+            <!-- Sample Window Selector -->
+            <div class="flex items-center gap-1 bg-[#090f1d] p-1 rounded-xl border border-slate-800">
+              <button onclick="setSampleWindow(25)" data-win="25" class="win-btn px-2 py-1 rounded-lg font-mono text-[11px] font-bold text-slate-400 hover:text-white transition">25</button>
+              <button onclick="setSampleWindow(50)" data-win="50" class="win-btn px-2 py-1 rounded-lg font-mono text-[11px] font-bold text-slate-400 hover:text-white transition">50</button>
+              <button onclick="setSampleWindow(100)" data-win="100" class="win-btn px-2 py-1 rounded-lg font-mono text-[11px] font-bold bg-blue-600 text-white transition">100</button>
+              <button onclick="setSampleWindow(200)" data-win="200" class="win-btn px-2 py-1 rounded-lg font-mono text-[11px] font-bold text-slate-400 hover:text-white transition">200</button>
+            </div>
+          </div>
+
+          <!-- Interactive Chart Canvas -->
+          <div class="relative h-56 w-full select-none pt-3 pb-7 pl-8 pr-2">
+            <!-- Y-Axis Gridlines (25%, 20%, 15%, 10%, 5%, 0%) -->
+            <div class="absolute inset-0 left-8 right-2 top-3 bottom-7 flex flex-col justify-between pointer-events-none">
+              <div class="relative border-b border-slate-800/80 w-full h-0"><span class="absolute -left-8 -top-2 text-[11px] font-mono text-slate-500">25%</span></div>
+              <div class="relative border-b border-slate-800/80 w-full h-0"><span class="absolute -left-8 -top-2 text-[11px] font-mono text-slate-500">20%</span></div>
+              <div class="relative border-b border-slate-800/80 w-full h-0"><span class="absolute -left-8 -top-2 text-[11px] font-mono text-slate-500">15%</span></div>
+              <div class="relative border-b border-slate-800/80 w-full h-0"><span class="absolute -left-8 -top-2 text-[11px] font-mono text-slate-500">10%</span></div>
+              <div class="relative border-b border-slate-800/80 w-full h-0"><span class="absolute -left-8 -top-2 text-[11px] font-mono text-slate-500">5%</span></div>
+              <div class="relative border-b border-slate-700 w-full h-0"><span class="absolute -left-8 -top-2 text-[11px] font-mono text-slate-500">0%</span></div>
+            </div>
+
+            <!-- Floating Dark Tooltip -->
+            <div id="chartTooltip" class="hidden absolute z-20 bg-[#050811]/95 border border-blue-500/50 rounded-xl px-3 py-2 shadow-2xl pointer-events-none transition-all duration-150">
+              <div class="flex items-center justify-between gap-3 mb-1">
+                <span id="tooltipDigitTitle" class="text-xs font-extrabold text-white">Digit 8</span>
+                <span id="tooltipMissTag" class="text-[10px] font-mono text-amber-400">Missed: 4t</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-[11px] font-medium text-slate-200">
+                <span class="w-2.5 h-2.5 bg-blue-600 border border-blue-400 inline-block rounded-[2px]"></span>
+                <span>Frequency %: <strong id="tooltipFreqVal" class="font-mono text-white">15.0%</strong></span>
+              </div>
+            </div>
+
+            <!-- 10 Bars (0-9) -->
+            <div id="barsContainer" class="relative z-10 h-full w-full grid grid-cols-10 gap-1.5 sm:gap-2.5 items-end"></div>
+          </div>
+
+          <!-- Live Rolling Tape of Last 25 Ticks -->
+          <div class="mt-3 pt-3 border-t border-slate-800/90">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live Tick Tape (Last 25 Digits)</span>
+              <div class="flex items-center gap-3 text-[10px] font-mono">
+                <span class="text-cyan-400">● Even: <strong id="evenPctLabel">50%</strong></span>
+                <span class="text-amber-400">● Odd: <strong id="oddPctLabel">50%</strong></span>
+                <span class="text-emerald-400">● Over 4: <strong id="overPctLabel">50%</strong></span>
+              </div>
+            </div>
+            <div id="rollingTapeContainer" class="flex items-center gap-1.5 overflow-x-auto pb-1">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN (5 cols on lg): Gauge, Algorithm Confidence Breakdown, Live Paper-Trade Backtester -->
+      <div class="lg:col-span-5 space-y-5">
+
+        <!-- SEMICIRCULAR PROBABILITY & PAYOUT GAUGE + ALGORITHM CONFIDENCE -->
+        <section class="apex-card p-5">
+          <div class="flex flex-col items-center pb-4 border-b border-slate-800/90">
+            <div class="relative w-48 h-24 flex items-center justify-center overflow-hidden">
+              <svg viewBox="0 0 200 110" class="w-full h-full overflow-visible">
+                <path d="M 28 15 A 72 72 0 0 0 172 15" fill="none" stroke="#1e293b" stroke-width="20" />
+                <path id="gaugeRedArc" class="gauge-arc" d="M 28 15 A 72 72 0 0 0 172 15" fill="none" stroke="#dc2626" stroke-width="20" />
+                <path id="gaugeGreenArc" class="gauge-arc" d="M 28 15 A 72 72 0 0 0 172 15" fill="none" stroke="#16a34a" stroke-width="20" />
+              </svg>
+              <div class="absolute top-2 flex flex-col items-center">
+                <span id="gaugeCenterPct" class="font-mono text-base font-extrabold text-white">52%</span>
+                <span class="text-[9px] uppercase tracking-wider text-slate-400">Edge Score</span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-center gap-5 mt-2 text-xs font-medium text-slate-300">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#16a34a]"></span>
+                <span>Signal Strength</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#2563eb]"></span>
+                <span>Payout <strong class="text-blue-400 font-mono">Varies by quote</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 Algorithm Confidence Progress Bars -->
+          <div class="pt-4">
+            <div class="flex items-center justify-between mb-3.5">
+              <h3 class="text-sm font-extrabold text-white">Algorithm Confidence</h3>
+              <span class="text-[10px] font-mono text-slate-400">Heuristic Components</span>
+            </div>
+
+            <div class="space-y-3">
+              <div class="grid grid-cols-12 items-center gap-2">
+                <span class="col-span-5 text-xs font-medium text-slate-300 truncate">Frequency Score</span>
+                <div class="col-span-5 h-1.5 bg-[#1e293b] rounded-full overflow-hidden">
+                  <div id="bar-ml" class="algo-fill h-full bg-blue-600 rounded-full" style="width: 50%"></div>
+                </div>
+                <span id="val-ml" class="col-span-2 text-right font-mono text-xs font-bold text-blue-400">50%</span>
+              </div>
+
+              <div class="grid grid-cols-12 items-center gap-2">
+                <span class="col-span-5 text-xs font-medium text-slate-300 truncate">Pattern Deviation</span>
+                <div class="col-span-5 h-1.5 bg-[#1e293b] rounded-full overflow-hidden">
+                  <div id="bar-pattern" class="algo-fill h-full bg-blue-600 rounded-full" style="width: 48%"></div>
+                </div>
+                <span id="val-pattern" class="col-span-2 text-right font-mono text-xs font-bold text-blue-400">48%</span>
+              </div>
+
+              <div class="grid grid-cols-12 items-center gap-2">
+                <span class="col-span-5 text-xs font-medium text-slate-300 truncate">Miss-Streak Metric</span>
+                <div class="col-span-5 h-1.5 bg-[#1e293b] rounded-full overflow-hidden">
+                  <div id="bar-cold" class="algo-fill h-full bg-blue-600 rounded-full" style="width: 52%"></div>
+                </div>
+                <span id="val-cold" class="col-span-2 text-right font-mono text-xs font-bold text-blue-400">52%</span>
+              </div>
+
+              <div class="grid grid-cols-12 items-center gap-2">
+                <span class="col-span-5 text-xs font-medium text-slate-300 truncate">Regime Deviation</span>
+                <div class="col-span-5 h-1.5 bg-[#1e293b] rounded-full overflow-hidden">
+                  <div id="bar-regime" class="algo-fill h-full bg-blue-600 rounded-full" style="width: 46%"></div>
+                </div>
+                <span id="val-regime" class="col-span-2 text-right font-mono text-xs font-bold text-blue-400">46%</span>
+              </div>
+
+              <div class="grid grid-cols-12 items-center gap-2">
+                <span class="col-span-5 text-xs font-medium text-slate-300 truncate">Composite Trend</span>
+                <div class="col-span-5 h-1.5 bg-[#1e293b] rounded-full overflow-hidden">
+                  <div id="bar-neural" class="algo-fill h-full bg-blue-600 rounded-full" style="width: 55%"></div>
+                </div>
+                <span id="val-neural" class="col-span-2 text-right font-mono text-xs font-bold text-blue-400">55%</span>
+              </div>
+
+              <div class="grid grid-cols-12 items-center gap-2">
+                <span class="col-span-5 text-xs font-medium text-slate-300 truncate">Composite Balance</span>
+                <div class="col-span-5 h-1.5 bg-[#1e293b] rounded-full overflow-hidden">
+                  <div id="bar-deep" class="algo-fill h-full bg-blue-600 rounded-full" style="width: 49%"></div>
+                </div>
+                <span id="val-deep" class="col-span-2 text-right font-mono text-xs font-bold text-blue-400">49%</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- LIVE SIGNAL PERFORMANCE TRACKER & PAPER-TRADE BACKTESTER -->
+        <section class="apex-card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-extrabold text-white">Live Signal Backtester (3-Tick Window)</h3>
+              <p class="text-[11px] text-slate-400">Auto-verifies signals against the next 3 live ticks</p>
+            </div>
+            <button onclick="resetBacktester()" class="text-[11px] font-semibold text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-[#152038] border border-slate-700/70">
+              Reset
+            </button>
+          </div>
+
+          <!-- KPI Summary Strip -->
+          <div class="grid grid-cols-3 gap-2 mb-3.5">
+            <div class="bg-[#090f1d] border border-slate-800 rounded-xl p-2.5 text-center">
+              <span class="block text-[10px] uppercase text-slate-400 font-bold">Hits / Total</span>
+              <span id="btHitRate" class="font-mono text-sm font-extrabold text-white">0 / 0</span>
+            </div>
+            <div class="bg-[#090f1d] border border-slate-800 rounded-xl p-2.5 text-center">
+              <span class="block text-[10px] uppercase text-slate-400 font-bold">Win Rate</span>
+              <span id="btWinPct" class="font-mono text-sm font-extrabold text-blue-400">0.0%</span>
+            </div>
+            <div class="bg-[#090f1d] border border-slate-800 rounded-xl p-2.5 text-center">
+              <span class="block text-[10px] uppercase text-slate-400 font-bold">Illustrative PnL ($1)</span>
+              <span id="btNetPnl" class="font-mono text-sm font-extrabold text-emerald-400">$0.00</span>
+            </div>
+          </div>
+
+          <!-- Scrollable Signal Log -->
+          <div id="signalHistoryLog" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+            <div class="text-xs text-slate-500 text-center py-6 bg-[#090f1d]/60 rounded-xl border border-slate-800/70">
+              Waiting for signal trigger above threshold...
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- Disclaimer Footer -->
+    <footer class="text-[11px] text-slate-500 text-center pt-2 px-4">
+      Deriv Synthetic Volatility Indices are RNG-based. Frequency, streak and deviation scores in this dashboard are heuristic summaries, not trained AI models or calibrated probabilities; past ticks do not predict future outcomes. Backtester PnL is illustrative only and is not a record of actual Deriv returns.
+    </footer>
+  </main>
+
+  <!-- DERIV ACCOUNT CONNECTION & LIVE CONTRACT MODAL -->
+  <div id="accountModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="apex-card w-full max-w-md p-5 sm:p-6 space-y-5 relative animate-fadeIn">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 font-extrabold text-sm">
+            D
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-white">Deriv API Account Connection</h3>
+            <p class="text-[11px] text-slate-400">Authorize a Deriv REAL account for live trading</p>
+          </div>
+        </div>
+        <button onclick="toggleAccountModal(false)" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+
+      <!-- Connected Account Summary Card (Visible when authorized) -->
+      <div id="authorizedInfoBox" class="hidden bg-[#090f1d] border border-emerald-500/40 rounded-xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400">Account ID:</span>
+          <div class="flex items-center gap-2">
+            <span id="authLoginId" class="font-mono text-xs font-extrabold text-white">VRTC000000</span>
+            <span id="authAccountTypeBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">DEMO</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-slate-400">Live Balance:</span>
+          <span id="authBalanceDisplay" class="font-mono text-base font-extrabold text-emerald-400">10,000.00 USD</span>
+        </div>
+        <button onclick="disconnectDerivAccount()" class="w-full mt-2 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-bold transition">
+          Disconnect Account
+        </button>
+      </div>
+
+      <!-- Token Input Form -->
+      <div id="tokenInputForm" class="space-y-3">
+        <div>
+          <label for="derivApiTokenInput" class="block text-xs font-bold text-slate-300 mb-1.5">
+            Paste Deriv REAL API Token (Read + Trade Scopes)
+          </label>
+          <input id="derivApiTokenInput" type="password" placeholder="e.g. a1-xxxxxxxxxxxxxxxxxxxx" class="w-full bg-[#090f1d] border border-slate-700 focus:border-blue-500 rounded-xl px-3.5 py-2.5 font-mono text-xs text-white focus:outline-none" />
+        </div>
+        <button onclick="authorizeDerivToken()" id="authorizeSubmitBtn" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold shadow-lg shadow-blue-600/25 transition">
+          Connect & Sync Balance
+        </button>
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          Create a token in <strong>Deriv → Settings → API token</strong> with <strong>Read</strong> and <strong>Trade</strong> permissions. Use a REAL account token only in LIVE mode. The token is kept in this page's memory and is not saved by this app.
+        </p>
+      </div>
+
+      <!-- Recent Live Executed Trades Log -->
+      <div class="pt-2 border-t border-slate-800">
+        <h4 class="text-xs font-bold text-slate-300 mb-2">Live Executed Contracts</h4>
+        <div id="liveTradesList" class="space-y-1.5 max-h-36 overflow-y-auto text-xs">
+          <p class="text-slate-500 text-[11px] text-center py-3">No live trades executed in this session.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * APEX QUANT — Multi-Market Volatility Auto-Scanner & Prediction Engine
+     * Subscribes to 11 Deriv Volatility Indices simultaneously via WebSocket v3
+     */
+    const DERIV_WS_URL = 'wss://ws.derivws.com/websockets/v3?app_id=3594';
+
+    // All 11 Synthetic Volatility Indices
+    const VOLATILITY_INDICES = [
+      { symbol: '1HZ10V',  short: 'V10 (1s)',  name: 'Volatility 10 (1s)',  pip: 2 },
+      { symbol: '1HZ25V',  short: 'V25 (1s)',  name: 'Volatility 25 (1s)',  pip: 2 },
+      { symbol: '1HZ50V',  short: 'V50 (1s)',  name: 'Volatility 50 (1s)',  pip: 2 },
+      { symbol: '1HZ75V',  short: 'V75 (1s)',  name: 'Volatility 75 (1s)',  pip: 2 },
+      { symbol: '1HZ100V', short: 'V100 (1s)', name: 'Volatility 100 (1s)', pip: 2 },
+      { symbol: '1HZ150V', short: 'V150 (1s)', name: 'Volatility 150 (1s)', pip: 2 },
+      { symbol: 'R_10',    short: 'V10',       name: 'Volatility 10 Index', pip: 3 },
+      { symbol: 'R_25',    short: 'V25',       name: 'Volatility 25 Index', pip: 3 },
+      { symbol: 'R_50',    short: 'V50',       name: 'Volatility 50 Index', pip: 4 },
+      { symbol: 'R_75',    short: 'V75',       name: 'Volatility 75 Index', pip: 4 },
+      { symbol: 'R_100',   short: 'V100',      name: 'Volatility 100 Index',pip: 2 }
+    ];
+
+    // Per-Market Analytical State Store
+    const marketData = {};
+    VOLATILITY_INDICES.forEach((idx) => {
+      marketData[idx.symbol] = {
+        ...idx,
+        prices: [],
+        digits: [],
+        missStreaks: Array(10).fill(0),
+        lastPrice: null,
+        lastDigit: null,
+        predictedDigit: 0,
+        confidence: 50,
+        statusTag: 'SCANNING',
+        triggerReason: 'Initializing tick buffer...',
+        metrics: { ml: 50, pattern: 48, cold: 50, regime: 47, neural: 52, deep: 49 }
+      };
+    });
+
+    // Global Dashboard State
+    let ws = null;
+    let isSimulatedMode = false;
+    let appMode = 'demo';
+    let simulationInterval = null;
+    let reconnectTimer = null;
+
+    let activeSymbol = '1HZ100V';
+    let autoSwitchBest = true;
+    let sampleWindow = 100;
+    let strategyFilter = 'hybrid'; // 'hybrid' | 'cold' | 'hot'
+    let minAlertThreshold = 68;
+    let totalTicksScanned = 0;
+    let hoveredDigit = null;
+
+    // Audio Chime State
+    let audioEnabled = false;
+    let synth = null;
+    let lastAlertTimestamp = 0;
+
+    // Deriv Account Authorization & Execution State
+    let isAuthorized = false;
+    let authAccount = { loginid: '', currency: 'USD', balance: 0, is_virtual: 1 };
+
+    // Live Signal Paper-Trade Backtester State
+    let activePendingSignals = []; // { id, symbol, shortName, predictedDigit, confidence, ticksRemaining, observedDigits, timestamp }
+    let completedSignals = [];
+    let btHits = 0;
+    let btTotal = 0;
+    let btNetPnl = 0;
+    let lastGeneratedSignalKey = '';
+    let pendingLiveTrade = null;
+
+    // =========================================================================
+    // 1. INITIALIZATION & UI BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      updateClock();
+      setInterval(updateClock, 1000);
+      buildFrequencyBars();
+      renderScannerGrid();
+      startFallbackSimulator();
+    });
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('liveClock').textContent = now.toTimeString().slice(0, 8);
+    }
+
+    function showToast(title, msg, icon = '⚡') {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastTitle').textContent = title;
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      banner.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(hideToast, 4500);
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 2. AUDIO ALERT ENGINE (TONE.JS)
+    // =========================================================================
+    async function toggleAudio() {
+      try {
+        if (!audioEnabled) {
+          if (typeof Tone !== 'undefined') {
+            await Tone.start();
+            if (!synth) {
+              synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'triangle' },
+                envelope: { attack: 0.01, decay: 0.18, sustain: 0.05, release: 0.3 }
+              }).toDestination();
+            }
+          }
+          audioEnabled = true;
+          document.getElementById('audioIconOff').classList.add('hidden');
+          document.getElementById('audioIconOn').classList.remove('hidden');
+          playSignalChime();
+          showToast('Audio Alerts Enabled', 'You will hear a chime when a high-confidence signal fires.', '🔔');
+        } else {
+          audioEnabled = false;
+          document.getElementById('audioIconOn').classList.add('hidden');
+          document.getElementById('audioIconOff').classList.remove('hidden');
+        }
+      } catch (err) {
+        console.error('Audio initialization error:', err);
+      }
+    }
+
+    function playSignalChime() {
+      if (!audioEnabled || !synth) return;
+      const now = Date.now();
+      if (now - lastAlertTimestamp < 4000) return; // Prevent rapid spam
+      lastAlertTimestamp = now;
+      try {
+        synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n');
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // APP MODE CONTROL — DEMO IS SIMULATED; LIVE IS DERIV ONLY
+    // =========================================================================
+    function switchAppMode(mode) {
+      if (mode !== 'demo' && mode !== 'live') return;
+      if (mode === appMode && (mode === 'demo' ? isSimulatedMode : ws && ws.readyState <= 1)) return;
+
+      appMode = mode;
+      pendingLiveTrade = null;
+      clearTimeout(reconnectTimer);
+      stopFallbackSimulator();
+
+      if (ws) {
+        try { ws.onclose = null; ws.close(); } catch (e) {}
+        ws = null;
+      }
+
+      const demoBtn = document.getElementById('demoModeBtn');
+      const liveBtn = document.getElementById('liveModeBtn');
+      const notice = document.getElementById('modeNotice');
+      const connectBtn = document.getElementById('connectDerivBtn');
+
+      if (mode === 'demo') {
+        demoBtn.className = 'rounded-lg bg-purple-600 px-3 py-2 text-[11px] font-extrabold text-white';
+        liveBtn.className = 'rounded-lg px-3 py-2 text-[11px] font-extrabold text-slate-400';
+        notice.className = 'border-b border-purple-500/20 bg-purple-950/30 px-4 py-2 text-center text-[11px] font-semibold text-purple-200';
+        notice.textContent = 'DEMO MODE · Simulated ticks and paper trading only. No real money is used.';
+        connectBtn.classList.add('hidden');
+        isAuthorized = false;
+        document.getElementById('headerAccountLabel').textContent = 'Demo Paper';
+        document.getElementById('authorizedInfoBox').classList.add('hidden');
+        document.getElementById('tokenInputForm').classList.remove('hidden');
+        document.getElementById('derivApiTokenInput').value = '';
+        startFallbackSimulator();
+        showToast('Demo Mode Enabled', 'Practice with simulated prices and paper trades. This is not a live Deriv feed.', '🧪');
+      } else {
+        demoBtn.className = 'rounded-lg px-3 py-2 text-[11px] font-extrabold text-slate-400';
+        liveBtn.className = 'rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-extrabold text-white';
+        notice.className = 'border-b border-emerald-500/20 bg-emerald-950/30 px-4 py-2 text-center text-[11px] font-semibold text-emerald-200';
+        notice.textContent = 'LIVE MODE · Prices come from Deriv. Real-account trading requires a REAL token and an extra confirmation.';
+        connectBtn.classList.remove('hidden');
+        updateFeedBadge('connecting');
+        connectDerivWebSocket();
+        showToast('Live Mode Selected', 'Connecting to Deriv market data. Connect a REAL account only when you are ready to trade.', '🌐');
+      }
+    }
+
+    // =========================================================================
+    // 3. DERIV WEBSOCKET MULTI-INDEX STREAMING & FALLBACK ENGINE
+    // =========================================================================
+    function connectDerivWebSocket() {
+      if (ws) {
+        try {
+          ws.onclose = null;
+          ws.close();
+        } catch (e) {}
+      }
+
+      updateFeedBadge('connecting');
+
+      try {
+        ws = new WebSocket(DERIV_WS_URL);
+      } catch (err) {
+        startFallbackSimulator();
+        return;
+      }
+
+      // Safety fallback if WebSocket hangs in sandboxed environments
+      const connectionGuard = setTimeout(() => {
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          updateFeedBadge('offline');
+          showToast('Deriv Feed Unavailable', 'Live mode is waiting for a Deriv WebSocket connection. Demo data is not being shown as live.', '⚠️');
+        }
+      }, 6500);
+
+      ws.onopen = () => {
+        clearTimeout(connectionGuard);
+        stopFallbackSimulator();
+        updateFeedBadge('live');
+
+        // Subscribe to all 11 Volatility Indices staggered slightly to respect rate limits
+        VOLATILITY_INDICES.forEach((idx, i) => {
+          setTimeout(() => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({
+                ticks_history: idx.symbol,
+                adjust_start_time: 1,
+                count: 200,
+                end: 'latest',
+                style: 'ticks',
+                subscribe: 1
+              }));
+            }
+          }, i * 110);
+        });
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+
+          if (data.error) {
+            handleDerivError(data);
+            return;
+          }
+
+          // Historical 200-tick batch response
+          if (data.msg_type === 'history' && data.history && data.echo_req) {
+            const sym = data.echo_req.ticks_history;
+            if (marketData[sym]) {
+              if (data.pip_size !== undefined) marketData[sym].pip = data.pip_size;
+              processHistoryBatch(sym, data.history.prices);
+            }
+          }
+
+          // Real-time streaming tick
+          if (data.msg_type === 'tick' && data.tick) {
+            const sym = data.tick.symbol;
+            if (marketData[sym]) {
+              if (data.tick.pip_size !== undefined) marketData[sym].pip = data.tick.pip_size;
+              processIncomingTick(sym, data.tick.quote);
+            }
+          }
+
+          // Account Authorization Response
+          if (data.msg_type === 'authorize' && data.authorize) {
+            handleAuthorizeSuccess(data.authorize);
+          }
+
+          // Live Balance Update Stream
+          if (data.msg_type === 'balance' && data.balance) {
+            authAccount.balance = Number(data.balance.balance);
+            updateAuthorizedUI();
+          }
+
+          // Price quote for a requested live contract
+          if (data.msg_type === 'proposal' && data.proposal) {
+            handleLiveProposal(data.proposal);
+          }
+
+          // Buy Contract Confirmation
+          if (data.msg_type === 'buy' && data.buy) {
+            handleBuyConfirmation(data.buy);
+          }
+
+          // Live Open Contract Settlement Tracking
+          if (data.msg_type === 'proposal_open_contract' && data.proposal_open_contract) {
+            handleContractUpdate(data.proposal_open_contract);
+          }
+        } catch (err) {
+          console.error('WebSocket message parse error:', err);
+        }
+      };
+
+      ws.onerror = () => {
+        if (appMode === 'live') updateFeedBadge('offline');
+      };
+
+      ws.onclose = () => {
+        if (appMode === 'live') {
+          updateFeedBadge('offline');
+          clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(() => {
+            if (appMode === 'live') connectDerivWebSocket();
+          }, 5000);
+        }
+      };
+    }
+
+    function updateFeedBadge(mode) {
+      const badge = document.getElementById('feedStatusBadge');
+      const dot = document.getElementById('feedDot');
+      const text = document.getElementById('feedStatusText');
+
+      if (mode === 'live') {
+        badge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping';
+        text.textContent = 'LIVE DERIV FEED';
+      } else if (mode === 'simulated') {
+        badge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 flex items-center gap-1.5';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-purple-400';
+        text.textContent = 'SIMULATED FEED';
+      } else if (mode === 'offline') {
+        badge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 flex items-center gap-1.5';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+        text.textContent = 'LIVE FEED OFFLINE';
+      } else {
+        badge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 flex items-center gap-1.5';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse';
+        text.textContent = 'CONNECTING...';
+      }
+    }
+
+    function startFallbackSimulator() {
+      if (appMode !== 'demo' || isSimulatedMode) return;
+      isSimulatedMode = true;
+      updateFeedBadge('simulated');
+
+      // Seed 200 realistic ticks per index
+      VOLATILITY_INDICES.forEach((idx, i) => {
+        const base = 100 + i * 75;
+        const hist = [];
+        let cur = base;
+        for (let t = 0; t < 200; t++) {
+          cur += (Math.random() - 0.5) * 1.4;
+          hist.push(Number(cur.toFixed(idx.pip)));
+        }
+        processHistoryBatch(idx.symbol, hist);
+      });
+
+      simulationInterval = setInterval(() => {
+        VOLATILITY_INDICES.forEach((idx) => {
+          const m = marketData[idx.symbol];
+          const prev = m.lastPrice || 250;
+          const next = Number((prev + (Math.random() - 0.5) * 1.2).toFixed(idx.pip));
+          processIncomingTick(idx.symbol, next);
+        });
+      }, 1000);
+    }
+
+    function stopFallbackSimulator() {
+      isSimulatedMode = false;
+      clearInterval(simulationInterval);
+    }
+
+    function handleDerivError(data) {
+      const msg = data.error?.message || 'Deriv API Error';
+      if (data.msg_type === 'authorize') {
+        document.getElementById('authorizeSubmitBtn').textContent = 'Connect & Sync Balance';
+        document.getElementById('authorizeSubmitBtn').disabled = false;
+        showToast('Authorization Failed', msg, '⚠️');
+      } else if (data.msg_type === 'proposal') {
+        pendingLiveTrade = null;
+        showToast('Quote Request Failed', msg, '⚠️');
+      } else if (data.msg_type === 'buy') {
+        showToast('Trade Execution Error', msg, '❌');
+      }
+    }
+
+    // =========================================================================
+    // 4. TICK INGESTION & QUANTITATIVE SIGNAL ANALYSIS ENGINE
+    // =========================================================================
+    function extractLastDigit(quote, pip) {
+      const str = Number(quote).toFixed(pip);
+      return parseInt(str.charAt(str.length - 1), 10);
+    }
+
+    function processHistoryBatch(symbol, prices) {
+      const m = marketData[symbol];
+      if (!m || !Array.isArray(prices)) return;
+
+      m.prices = [];
+      m.digits = [];
+      m.missStreaks = Array(10).fill(0);
+
+      prices.forEach((p) => {
+        const num = Number(p);
+        const d = extractLastDigit(num, m.pip);
+        m.prices.push(num);
+        m.digits.push(d);
+        for (let i = 0; i <= 9; i++) {
+          m.missStreaks[i] = i === d ? 0 : m.missStreaks[i] + 1;
+        }
+      });
+
+      m.lastPrice = m.prices[m.prices.length - 1];
+      m.lastDigit = m.digits[m.digits.length - 1];
+      totalTicksScanned += m.digits.length;
+
+      analyzeMarket(symbol);
+      refreshDashboardUI(false);
+    }
+
+    function processIncomingTick(symbol, quote) {
+      const m = marketData[symbol];
+      if (!m) return;
+
+      const num = Number(quote);
+      const d = extractLastDigit(num, m.pip);
+
+      m.prices.push(num);
+      m.digits.push(d);
+      if (m.prices.length > 250) {
+        m.prices.shift();
+        m.digits.shift();
+      }
+
+      for (let i = 0; i <= 9; i++) {
+        m.missStreaks[i] = i === d ? 0 : m.missStreaks[i] + 1;
+      }
+
+      m.lastPrice = num;
+      m.lastDigit = d;
+      totalTicksScanned++;
+
+      // Advance Paper-Trade Backtester for pending signals on this symbol
+      evaluatePendingSignalsOnTick(symbol, d);
+
+      // Re-run quant analysis on this market
+      analyzeMarket(symbol);
+
+      // Check if Auto-Switch should focus on a higher-ranked opportunity
+      if (autoSwitchBest) {
+        const ranked = getRankedMarkets();
+        if (ranked.length > 0 && ranked[0].confidence >= minAlertThreshold && ranked[0].symbol !== activeSymbol) {
+          activeSymbol = ranked[0].symbol;
+        }
+      }
+      // Check if active market triggered a new high-confidence signal
+      const activeM = marketData[activeSymbol];
+      if (symbol === activeSymbol && activeM.confidence >= minAlertThreshold) {
+        registerNewSignalCandidate(activeM);
+      }
+
+      refreshDashboardUI(symbol === activeSymbol);
+    }
+
+    /**
+     * Multi-Factor Statistical & Entropy Analysis per Volatility Index
+     */
+    function analyzeMarket(symbol) {
+      const m = marketData[symbol];
+      const slice = m.digits.slice(-sampleWindow);
+      const n = slice.length;
+      if (n < 15) return;
+
+      const counts = Array(10).fill(0);
+      slice.forEach((d) => counts[d]++);
+
+      // Identify Hottest (highest frequency) and Coldest (longest miss streak)
+      let hottestDigit = 0;
+      let maxCount = -1;
+      let coldestDigit = 0;
+      let maxMiss = -1;
+
+      for (let d = 0; d <= 9; d++) {
+        if (counts[d] > maxCount) {
+          maxCount = counts[d];
+          hottestDigit = d;
+        }
+        if (m.missStreaks[d] > maxMiss) {
+          maxMiss = m.missStreaks[d];
+          coldestDigit = d;
+        }
+      }
+
+      // Short-term 15-tick momentum check
+      const recent15 = slice.slice(-15);
+      const shortCounts = Array(10).fill(0);
+      recent15.forEach((d) => shortCounts[d]++);
+
+      // Chi-Square non-uniformity score across digits 0-9
+      const expected = n / 10;
+      const chiSq = counts.reduce((acc, c) => acc + Math.pow(c - expected, 2) / expected, 0);
+
+      // Select target digit based on user's chosen strategy filter
+      let targetDigit = hottestDigit;
+      let reason = '';
+      let statusTag = 'SCANNING';
+
+      if (strategyFilter === 'cold') {
+        targetDigit = coldestDigit;
+        reason = `Cold-Streak Reversion: Digit ${coldestDigit} missed ${maxMiss} consecutive ticks`;
+        statusTag = maxMiss >= 22 ? 'OVERDUE SPIKE' : 'SCANNING';
+      } else if (strategyFilter === 'hot') {
+        targetDigit = hottestDigit;
+        const pct = ((counts[hottestDigit] / n) * 100).toFixed(1);
+        reason = `Frequency Surge: Digit ${hottestDigit} at ${pct}% (${shortCounts[hottestDigit]} hits in 15t)`;
+        statusTag = pct >= 16 ? 'MOMENTUM' : 'SCANNING';
+      } else {
+        // Stat Hybrid: compares streak length with recent frequency
+        const coldPressure = maxMiss * 2.1;
+        const hotPressure = ((counts[hottestDigit] / n) * 100) * 2.4 + shortCounts[hottestDigit] * 3.5;
+
+        if (maxMiss >= 24 && coldPressure >= hotPressure) {
+          targetDigit = coldestDigit;
+          reason = `Cold Streak ${maxMiss} Ticks + Mean Reversion Convergence`;
+          statusTag = 'OVERDUE SPIKE';
+        } else {
+          targetDigit = hottestDigit;
+          const pct = ((counts[hottestDigit] / n) * 100).toFixed(1);
+          reason = `Frequency Surge ${pct}% + ${shortCounts[hottestDigit]}x Short-Window Cluster`;
+          statusTag = pct >= 16 ? 'MOMENTUM' : 'SCANNING';
+        }
+      }
+
+      // Compute 6 granular confidence sub-scores (bounded 40% - 88%)
+      const freqPct = (counts[targetDigit] / n) * 100;
+      const mlScore = clamp(44 + Math.round(freqPct * 1.1) + shortCounts[targetDigit] * 3);
+      const patternScore = clamp(42 + Math.round(chiSq * 1.6) + shortCounts[targetDigit] * 2);
+      const coldScore = clamp(40 + Math.round(m.missStreaks[targetDigit] * 1.35) + (targetDigit === coldestDigit ? 10 : 0));
+      const regimeScore = clamp(45 + Math.round(chiSq * 1.4));
+      const neuralScore = clamp(47 + Math.round((mlScore + patternScore) * 0.22));
+      const deepScore = clamp(45 + Math.round((coldScore + neuralScore) * 0.21));
+
+      const composite = Math.round((mlScore + patternScore + coldScore + regimeScore + neuralScore + deepScore) / 6);
+
+      if (composite >= minAlertThreshold) {
+        statusTag = 'STRONG SIGNAL';
+      }
+
+      m.predictedDigit = targetDigit;
+      m.confidence = composite;
+      m.statusTag = statusTag;
+      m.triggerReason = reason;
+      m.metrics = {
+        ml: mlScore,
+        pattern: patternScore,
+        cold: coldScore,
+        regime: regimeScore,
+        neural: neuralScore,
+        deep: deepScore
+      };
+    }
+
+    function clamp(v) {
+      return Math.min(89, Math.max(38, v));
+    }
+
+    function getRankedMarkets() {
+      return Object.values(marketData).sort((a, b) => b.confidence - a.confidence);
+    }
+
+    // =========================================================================
+    // 5. DASHBOARD RENDERING (SCANNER GRID, CHARTS, TAPE, GAUGES)
+    // =========================================================================
+    function refreshDashboardUI(isActiveTick) {
+      document.getElementById('scannedTickCounter').textContent = `${totalTicksScanned.toLocaleString()} ticks scanned`;
+      renderScannerGrid();
+      renderActiveMarketStage(isActiveTick);
+    }
+
+    function renderScannerGrid() {
+      const grid = document.getElementById('scannerGrid');
+      const ranked = getRankedMarkets();
+
+      grid.innerHTML = ranked.map((m) => {
+        const isSelected = m.symbol === activeSymbol;
+        const isStrong = m.confidence >= minAlertThreshold;
+
+        let tagClass = 'bg-slate-800 text-slate-400';
+        if (m.statusTag === 'STRONG SIGNAL') tagClass = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        else if (m.statusTag === 'OVERDUE SPIKE') tagClass = 'bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        else if (m.statusTag === 'MOMENTUM') tagClass = 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+
+        return `
+          <div onclick="selectManualMarket('${m.symbol}')"
+               class="cursor-pointer rounded-xl p-2.5 transition border ${
+                 isSelected
+                   ? 'bg-blue-600/20 border-blue-500 shadow-lg shadow-blue-600/15'
+                   : 'bg-[#090f1d] border-slate-800/90 hover:border-slate-700'
+               }">
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <span class="text-xs font-extrabold text-white truncate">${m.short}</span>
+              <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                ${m.lastDigit !== null ? m.lastDigit : '-'}
+              </span>
+            </div>
+            <div class="flex items-baseline justify-between my-1">
+              <span class="text-[10px] text-slate-400">Match <strong class="font-mono text-sm text-blue-400">${m.predictedDigit}</strong></span>
+              <span class="font-mono text-xs font-extrabold ${isStrong ? 'text-emerald-400' : 'text-slate-300'}">${m.confidence}%</span>
+            </div>
+            <div class="mt-1.5">
+              <span class="block text-center text-[9px] font-extrabold tracking-wider py-0.5 rounded ${tagClass}">
+                ${m.statusTag}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderActiveMarketStage(isActiveTick) {
+      const m = marketData[activeSymbol];
+      if (!m) return;
+
+      // Hero Card Updates
+      const heroCard = document.getElementById('signalHeroCard');
+      if (m.confidence >= minAlertThreshold) {
+        heroCard.classList.add('strong-signal-glow');
+      } else {
+        heroCard.classList.remove('strong-signal-glow');
+      }
+
+      document.getElementById('activeMarketBadge').textContent = m.symbol;
+      document.getElementById('activeMarketName').textContent = m.name;
+      document.getElementById('lockBadge').classList.toggle('hidden', autoSwitchBest);
+
+      document.getElementById('heroSpotPrice').textContent = m.lastPrice !== null ? m.lastPrice.toFixed(m.pip) : '---.--';
+      document.getElementById('heroLastDigit').textContent = `Last: ${m.lastDigit !== null ? m.lastDigit : '-'}`;
+      document.getElementById('signalTriggerText').querySelector('span').textContent = m.triggerReason;
+
+      document.getElementById('predictedDigitOrb').textContent = m.predictedDigit;
+      document.getElementById('btnDigitTag').textContent = m.predictedDigit;
+      document.getElementById('heroConfidenceText').textContent = `${m.confidence}%`;
+      document.getElementById('heroConfidenceText').className = `font-mono text-xl font-extrabold ${
+        m.confidence >= minAlertThreshold ? 'text-emerald-400' : 'text-blue-400'
+      }`;
+
+      // Semicircular Gauge
+      updateGauge(m.confidence);
+
+      // 6 Algorithm Confidence Progress Bars
+      setAlgoBar('ml', m.metrics.ml);
+      setAlgoBar('pattern', m.metrics.pattern);
+      setAlgoBar('cold', m.metrics.cold);
+      setAlgoBar('regime', m.metrics.regime);
+      setAlgoBar('neural', m.metrics.neural);
+      setAlgoBar('deep', m.metrics.deep);
+
+      // Frequency Bar Chart & Rolling Tape
+      updateFrequencyChart(m);
+      updateRollingTape(m);
+    }
+
+    function setAlgoBar(key, val) {
+      document.getElementById(`bar-${key}`).style.width = `${val}%`;
+      document.getElementById(`val-${key}`).textContent = `${val}%`;
+    }
+
+    function updateGauge(pct) {
+      const totalArc = 226.19;
+      const greenLen = (pct / 100) * totalArc;
+      const redLen = totalArc - greenLen;
+
+      const redArc = document.getElementById('gaugeRedArc');
+      const greenArc = document.getElementById('gaugeGreenArc');
+
+      redArc.style.strokeDasharray = `${redLen} ${totalArc}`;
+      redArc.style.strokeDashoffset = '0';
+
+      greenArc.style.strokeDasharray = `${greenLen} ${totalArc}`;
+      greenArc.style.strokeDashoffset = `-${redLen}`;
+
+      document.getElementById('gaugeCenterPct').textContent = `${pct}%`;
+    }
+
+    // =========================================================================
+    // 6. DIGIT FREQUENCY CHART & ROLLING TAPE
+    // =========================================================================
+    function buildFrequencyBars() {
+      const container = document.getElementById('barsContainer');
+      container.innerHTML = '';
+
+      for (let d = 0; d <= 9; d++) {
+        const col = document.createElement('div');
+        col.className = 'relative h-full flex flex-col justify-end items-center group cursor-pointer';
+        col.onclick = (e) => {
+          e.stopPropagation();
+          showBarTooltip(d);
+        };
+        col.onmouseenter = () => showBarTooltip(d);
+
+        col.innerHTML = `
+          <div id="freqBar-${d}" class="freq-bar w-full max-w-[28px] bg-blue-600 rounded-t-[5px]" style="height: 4%"></div>
+          <span id="freqLabel-${d}" class="absolute -bottom-6 text-xs font-mono text-slate-400 font-bold">${d}</span>
+        `;
+        container.appendChild(col);
+      }
+
+      document.addEventListener('click', () => {
+        hoveredDigit = null;
+        document.getElementById('chartTooltip').classList.add('hidden');
+      });
+    }
+
+    function updateFrequencyChart(m) {
+      const slice = m.digits.slice(-sampleWindow);
+      const total = slice.length;
+      if (total === 0) return;
+
+      const counts = Array(10).fill(0);
+      slice.forEach((d) => counts[d]++);
+
+      for (let d = 0; d <= 9; d++) {
+        const pct = (counts[d] / total) * 100;
+        const clamped = Math.min(25, Math.max(0.8, pct));
+        const heightPct = (clamped / 25) * 100;
+
+        const barEl = document.getElementById(`freqBar-${d}`);
+        const lblEl = document.getElementById(`freqLabel-${d}`);
+        if (barEl) {
+          barEl.style.height = `${heightPct}%`;
+          if (d === m.predictedDigit) {
+            barEl.className = 'freq-bar w-full max-w-[28px] bg-emerald-500 rounded-t-[5px] shadow-lg shadow-emerald-500/30';
+            lblEl.className = 'absolute -bottom-6 text-xs font-mono text-emerald-400 font-extrabold';
+          } else {
+            barEl.className = 'freq-bar w-full max-w-[28px] bg-blue-600 hover:bg-blue-500 rounded-t-[5px]';
+            lblEl.className = 'absolute -bottom-6 text-xs font-mono text-slate-400 font-bold';
+          }
+        }
+      }
+
+      if (hoveredDigit !== null) {
+        showBarTooltip(hoveredDigit);
+      }
+    }
+
+    function showBarTooltip(digit) {
+      hoveredDigit = digit;
+      const m = marketData[activeSymbol];
+      const slice = m.digits.slice(-sampleWindow);
+      const total = slice.length || 1;
+      const count = slice.filter((x) => x === digit).length;
+      const pct = ((count / total) * 100).toFixed(1);
+
+      const tooltip = document.getElementById('chartTooltip');
+      document.getElementById('tooltipDigitTitle').textContent = `Digit ${digit}`;
+      document.getElementById('tooltipMissTag').textContent = `Missed: ${m.missStreaks[digit]}t`;
+      document.getElementById('tooltipFreqVal').textContent = `${pct}%`;
+
+      tooltip.classList.remove('hidden');
+      const leftPct = (digit / 9) * 62 + 8;
+      tooltip.style.left = `${Math.min(62, Math.max(6, leftPct))}%`;
+      tooltip.style.top = '18%';
+    }
+
+    function updateRollingTape(m) {
+      const last25 = m.digits.slice(-25);
+      const container = document.getElementById('rollingTapeContainer');
+
+      let evens = 0;
+      let overs = 0;
+      last25.forEach((d) => {
+        if (d % 2 === 0) evens++;
+        if (d > 4) overs++;
+      });
+
+      const n = last25.length || 1;
+      const evenPct = Math.round((evens / n) * 100);
+      document.getElementById('evenPctLabel').textContent = `${evenPct}%`;
+      document.getElementById('oddPctLabel').textContent = `${100 - evenPct}%`;
+      document.getElementById('overPctLabel').textContent = `${Math.round((overs / n) * 100)}%`;
+
+      container.innerHTML = last25.slice().reverse().map((d, idx) => {
+        const isMatch = d === m.predictedDigit;
+        const isEven = d % 2 === 0;
+        let pillStyle = isEven
+          ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
+          : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+
+        if (isMatch) {
+          pillStyle = 'bg-emerald-500 text-slate-950 border-emerald-400 font-black scale-105';
+        }
+
+        return `
+          <span class="shrink-0 w-7 h-7 rounded-lg border font-mono text-xs font-bold flex items-center justify-center ${pillStyle} ${
+            idx === 0 ? 'ring-2 ring-white/40' : ''
+          }">
+            ${d}
+          </span>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. LIVE SIGNAL PERFORMANCE TRACKER & PAPER-TRADE BACKTESTER
+    // =========================================================================
+    function registerNewSignalCandidate(m) {
+      const key = `${m.symbol}-${m.predictedDigit}-${Math.floor(Date.now() / 6000)}`;
+      if (key === lastGeneratedSignalKey) return;
+
+      // Avoid duplicate active pending signal on the same symbol
+      if (activePendingSignals.some((s) => s.symbol === m.symbol)) return;
+
+      lastGeneratedSignalKey = key;
+      playSignalChime();
+
+      activePendingSignals.push({
+        id: Date.now() + Math.random(),
+        symbol: m.symbol,
+        shortName: m.short,
+        predictedDigit: m.predictedDigit,
+        confidence: m.confidence,
+        ticksRemaining: 3,
+        observedDigits: [],
+        timestamp: new Date().toTimeString().slice(0, 8)
+      });
+    }
+
+    function evaluatePendingSignalsOnTick(symbol, newDigit) {
+      for (let i = activePendingSignals.length - 1; i >= 0; i--) {
+        const sig = activePendingSignals[i];
+        if (sig.symbol !== symbol) continue;
+
+        sig.observedDigits.push(newDigit);
+        sig.ticksRemaining--;
+
+        if (newDigit === sig.predictedDigit) {
+          // HIT within 3-tick window!
+          finalizeBacktestSignal(sig, true);
+          activePendingSignals.splice(i, 1);
+        } else if (sig.ticksRemaining <= 0) {
+          // MISSED after 3 ticks
+          finalizeBacktestSignal(sig, false);
+          activePendingSignals.splice(i, 1);
+        }
+      }
+    }
+
+    function finalizeBacktestSignal(sig, isWin) {
+      btTotal++;
+      if (isWin) {
+        btHits++;
+        // Standard ~8.8x payout on $1 stake (net +$7.80 on 1st tick, averaged across 3-tick Martingale/flat simulation)
+        btNetPnl += 7.80;
+      } else {
+        btNetPnl -= 1.00;
+      }
+
+      completedSignals.unshift({
+        ...sig,
+        isWin
+      });
+      if (completedSignals.length > 30) completedSignals.pop();
+
+      renderBacktesterUI();
+    }
+
+    function renderBacktesterUI() {
+      document.getElementById('btHitRate').textContent = `${btHits} / ${btTotal}`;
+      const winRate = btTotal > 0 ? ((btHits / btTotal) * 100).toFixed(1) : '0.0';
+      document.getElementById('btWinPct').textContent = `${winRate}%`;
+
+      const pnlEl = document.getElementById('btNetPnl');
+      pnlEl.textContent = `${btNetPnl >= 0 ? '+' : '-'}$${Math.abs(btNetPnl).toFixed(2)}`;
+      pnlEl.className = `font-mono text-sm font-extrabold ${btNetPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+
+      const logContainer = document.getElementById('signalHistoryLog');
+      if (completedSignals.length === 0) return;
+
+      logContainer.innerHTML = completedSignals.map((item) => `
+        <div class="flex items-center justify-between bg-[#090f1d] border ${
+          item.isWin ? 'border-emerald-500/35' : 'border-slate-800'
+        } rounded-xl px-3 py-2 text-xs">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-white">${item.shortName}</span>
+              <span class="text-[10px] font-mono text-slate-400">${item.timestamp}</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">
+              Pred: <strong class="font-mono text-blue-400">${item.predictedDigit}</strong> (${item.confidence}%) • Ticks: <span class="font-mono text-slate-200">[${item.observedDigits.join(', ')}]</span>
+            </p>
+          </div>
+          <span class="font-mono text-[10px] font-extrabold px-2 py-1 rounded-lg ${
+            item.isWin
+              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+              : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+          }">
+            ${item.isWin ? 'HIT ✓' : 'MISS'}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function resetBacktester() {
+      activePendingSignals = [];
+      completedSignals = [];
+      btHits = 0;
+      btTotal = 0;
+      btNetPnl = 0;
+      document.getElementById('btHitRate').textContent = '0 / 0';
+      document.getElementById('btWinPct').textContent = '0.0%';
+      document.getElementById('btNetPnl').textContent = '$0.00';
+      document.getElementById('signalHistoryLog').innerHTML = `
+        <div class="text-xs text-slate-500 text-center py-6 bg-[#090f1d]/60 rounded-xl border border-slate-800/70">
+          Backtester reset. Monitoring incoming live signals...
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. DERIV API TOKEN AUTHORIZATION & 1-TAP DIGITMATCH EXECUTION
+    // =========================================================================
+    function toggleAccountModal(show) {
+      const modal = document.getElementById('accountModal');
+      if (show) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      } else {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    }
+
+    function authorizeDerivToken() {
+      const token = document.getElementById('derivApiTokenInput').value.trim();
+      if (!token) {
+        showToast('Token Required', 'Please paste your Deriv API token first.', '⚠️');
+        return;
+      }
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        showToast('WebSocket Offline', 'Waiting for live Deriv connection before authorizing.', '⚠️');
+        return;
+      }
+
+      const btn = document.getElementById('authorizeSubmitBtn');
+      btn.textContent = 'Authorizing...';
+      btn.disabled = true;
+
+      ws.send(JSON.stringify({ authorize: token }));
+    }
+
+    function handleAuthorizeSuccess(auth) {
+      if (appMode === 'live' && Number(auth.is_virtual) === 1) {
+        isAuthorized = false;
+        document.getElementById('authorizeSubmitBtn').textContent = 'Connect & Sync Balance';
+        document.getElementById('authorizeSubmitBtn').disabled = false;
+        showToast('Demo Token Detected', 'You selected LIVE mode. Please use a REAL account token, or switch the app to DEMO mode.', '⚠️');
+        return;
+      }
+      isAuthorized = true;
+      authAccount = {
+        loginid: auth.loginid,
+        currency: auth.currency || 'USD',
+        balance: Number(auth.balance || 0),
+        is_virtual: auth.is_virtual
+      };
+
+      // Subscribe to live balance updates
+      ws.send(JSON.stringify({ balance: 1, subscribe: 1 }));
+
+      document.getElementById('authorizeSubmitBtn').textContent = 'Connect & Sync Balance';
+      document.getElementById('authorizeSubmitBtn').disabled = false;
+      document.getElementById('tokenInputForm').classList.add('hidden');
+      document.getElementById('authorizedInfoBox').classList.remove('hidden');
+
+      updateAuthorizedUI();
+      showToast('Deriv Connected', `Authorized ${authAccount.loginid} (${authAccount.currency})`, '✅');
+    }
+
+    function updateAuthorizedUI() {
+      if (!isAuthorized) return;
+      document.getElementById('headerAccountLabel').textContent = `${authAccount.balance.toFixed(2)} ${authAccount.currency}`;
+      document.getElementById('authLoginId').textContent = authAccount.loginid;
+      document.getElementById('authBalanceDisplay').textContent = `${authAccount.balance.toFixed(2)} ${authAccount.currency}`;
+
+      const badge = document.getElementById('authAccountTypeBadge');
+      if (authAccount.is_virtual) {
+        badge.textContent = 'DEMO';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300';
+      } else {
+        badge.textContent = 'REAL';
+        badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+      }
+    }
+
+    function disconnectDerivAccount() {
+      isAuthorized = false;
+      pendingLiveTrade = null;
+      authAccount = { loginid: '', currency: 'USD', balance: 0, is_virtual: 1 };
+      document.getElementById('derivApiTokenInput').value = '';
+      document.getElementById('headerAccountLabel').textContent = 'Connect Deriv';
+      document.getElementById('authorizedInfoBox').classList.add('hidden');
+      document.getElementById('tokenInputForm').classList.remove('hidden');
+
+      // Close the authenticated socket, then reconnect for public prices only.
+      if (ws) {
+        try { ws.onclose = null; ws.close(); } catch (e) {}
+        ws = null;
+      }
+      if (appMode === 'live') connectDerivWebSocket();
+      showToast('Disconnected', 'The authenticated WebSocket session has been closed. Public market data will reconnect.', '🔌');
+    }
+
+    function executeMatchesTrade() {
+      const m = marketData[activeSymbol];
+      const stake = parseFloat(document.getElementById('tradeStakeInput').value);
+
+      if (Number.isNaN(stake) || stake < 0.35) {
+        showToast('Invalid Stake', 'Minimum stake is $0.35.', '⚠️');
+        return;
+      }
+
+      if (appMode === 'demo') {
+        const paper = {
+          id: 'PAPER-' + Date.now(),
+          shortName: m.short,
+          predictedDigit: m.predictedDigit,
+          confidence: m.confidence,
+          timestamp: new Date().toTimeString().slice(0, 8),
+          observedDigits: [],
+          isWin: null
+        };
+        const list = document.getElementById('liveTradesList');
+        if (list.querySelector('p')) list.innerHTML = '';
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-[#090f1d] border border-purple-500/30 rounded-lg px-3 py-2';
+        row.innerHTML = `<div><span class="font-bold text-white">${paper.id}</span><span class="block text-[10px] text-slate-400">PAPER · ${m.short} · Stake $${stake.toFixed(2)}</span></div><span class="font-mono text-[10px] font-bold text-purple-300">SIMULATED</span>`;
+        list.prepend(row);
+        showToast('Paper Trade Recorded', `Demo only: DIGITMATCH ${m.predictedDigit} on ${m.short}, stake $${stake.toFixed(2)}. No order was sent to Deriv.`, '🧪');
+        return;
+      }
+
+      if (!isAuthorized) {
+        toggleAccountModal(true);
+        showToast('Connect Real Account', 'Live mode requires a Deriv REAL account token with Trade permission.', '🔑');
+        return;
+      }
+      if (authAccount.is_virtual) {
+        showToast('Wrong Account Type', 'This app is in LIVE mode. Disconnect and authorize a REAL account, or switch to DEMO mode.', '⚠️');
+        return;
+      }
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        showToast('Live Feed Offline', 'No trade was sent. Wait for the Deriv connection to return.', '⚠️');
+        return;
+      }
+      // Request a live price quote first. No funds are committed at this stage.
+      if (pendingLiveTrade) {
+        showToast('Trade Request Pending', 'Wait for the current Deriv quote before submitting another order.', '⏳');
+        return;
+      }
+
+      pendingLiveTrade = {
+        symbol: m.symbol,
+        shortName: m.short,
+        predictedDigit: m.predictedDigit,
+        stake,
+        currency: authAccount.currency
+      };
+
+      ws.send(JSON.stringify({
+        proposal: 1,
+        amount: stake,
+        basis: 'stake',
+        contract_type: 'DIGITMATCH',
+        currency: authAccount.currency,
+        duration: 1,
+        duration_unit: 't',
+        underlying_symbol: m.symbol,
+        barrier: String(m.predictedDigit)
+      }));
+      showToast('Requesting Deriv Quote', `Getting the current price for DIGITMATCH ${m.predictedDigit} on ${m.short}. No trade has been placed yet.`, '🔎');
+    }
+
+    function handleLiveProposal(proposal) {
+      const trade = pendingLiveTrade;
+      if (!trade) return;
+
+      const askPrice = Number(proposal.ask_price);
+      const payout = Number(proposal.payout);
+      if (!proposal.id || !Number.isFinite(askPrice) || askPrice <= 0) {
+        pendingLiveTrade = null;
+        showToast('Invalid Deriv Quote', 'Deriv did not return a usable contract quote. No trade was placed.', '⚠️');
+        return;
+      }
+
+      const approved = window.confirm(
+        `CONFIRM REAL-MONEY TRADE\\n\\n` +
+        `DIGITMATCH ${trade.predictedDigit} on ${trade.shortName}\\n` +
+        `Stake / maximum price: ${askPrice.toFixed(2)} ${trade.currency}\\n` +
+        (Number.isFinite(payout) ? `Potential payout: ${payout.toFixed(2)} ${trade.currency}\\n` : '') +
+        `\\nA loss can cost the full stake. Place this order?`
+      );
+
+      if (!approved) {
+        pendingLiveTrade = null;
+        showToast('Trade Cancelled', 'You cancelled the quote. No order was placed.', '🛑');
+        return;
+      }
+
+      if (!ws || ws.readyState !== WebSocket.OPEN || !isAuthorized || authAccount.is_virtual) {
+        pendingLiveTrade = null;
+        showToast('Live Session Unavailable', 'The real-account connection is no longer ready. No order was placed.', '⚠️');
+        return;
+      }
+
+      ws.send(JSON.stringify({
+        buy: proposal.id,
+        price: askPrice
+      }));
+      showToast('Order Submitted', `Deriv received your confirmed order request for ${trade.shortName}. Waiting for confirmation.`, '🚀');
+      pendingLiveTrade = null;
+    }
+
+    function handleBuyConfirmation(buy) {
+      const list = document.getElementById('liveTradesList');
+      if (list.querySelector('p')) list.innerHTML = '';
+
+      const row = document.createElement('div');
+      row.id = `contract-${buy.contract_id}`;
+      row.className = 'flex items-center justify-between bg-[#090f1d] border border-slate-800 rounded-lg px-3 py-2';
+      row.innerHTML = `
+        <div>
+          <span class="font-bold text-white">ID #${buy.contract_id}</span>
+          <span class="block text-[10px] text-slate-400">Stake: $${Number(buy.buy_price).toFixed(2)}</span>
+        </div>
+        <span id="status-${buy.contract_id}" class="font-mono text-[10px] font-bold text-amber-400">OPEN...</span>
+      `;
+      list.prepend(row);
+
+      // Subscribe to contract settlement
+      ws.send(JSON.stringify({
+        proposal_open_contract: 1,
+        contract_id: buy.contract_id,
+        subscribe: 1
+      }));
+    }
+
+    function handleContractUpdate(poc) {
+      const statusEl = document.getElementById(`status-${poc.contract_id}`);
+      if (!statusEl) return;
+
+      if (poc.is_sold) {
+        const profit = Number(poc.profit || 0);
+        if (profit > 0) {
+          statusEl.textContent = `WON +$${profit.toFixed(2)}`;
+          statusEl.className = 'font-mono text-[10px] font-extrabold text-emerald-400';
+          showToast('Contract Won! 🎉', `Profit: +$${profit.toFixed(2)} ${authAccount.currency}`, '💰');
+        } else {
+          statusEl.textContent = `LOST -$${Math.abs(profit).toFixed(2)}`;
+          statusEl.className = 'font-mono text-[10px] font-extrabold text-rose-400';
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. INTERACTIVE CONTROLS (AUTO-SWITCH, STRATEGY, SAMPLE WINDOW)
+    // =========================================================================
+    function toggleAutoSwitch() {
+      autoSwitchBest = !autoSwitchBest;
+      const btn = document.getElementById('autoSwitchBtn');
+      const dot = document.getElementById('autoSwitchDot');
+      const label = document.getElementById('autoSwitchState');
+
+      if (autoSwitchBest) {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition active:scale-95';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        label.textContent = 'ON';
+        const best = getRankedMarkets()[0];
+        if (best) activeSymbol = best.symbol;
+      } else {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold transition active:scale-95';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        label.textContent = 'LOCKED';
+      }
+      refreshDashboardUI(false);
+    }
+
+    function selectManualMarket(symbol) {
+      activeSymbol = symbol;
+      if (autoSwitchBest) {
+        autoSwitchBest = false;
+        const btn = document.getElementById('autoSwitchBtn');
+        const dot = document.getElementById('autoSwitchDot');
+        const label = document.getElementById('autoSwitchState');
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 text-xs font-bold transition active:scale-95';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        label.textContent = 'LOCKED';
+      }
+      refreshDashboardUI(false);
+    }
+
+    function setSampleWindow(win) {
+      sampleWindow = win;
+      document.querySelectorAll('.win-btn').forEach((btn) => {
+        if (parseInt(btn.dataset.win, 10) === win) {
+          btn.className = 'win-btn px-2 py-1 rounded-lg font-mono text-[11px] font-bold bg-blue-600 text-white transition';
+        } else {
+          btn.className = 'win-btn px-2 py-1 rounded-lg font-mono text-[11px] font-bold text-slate-400 hover:text-white transition';
+        }
+      });
+      VOLATILITY_INDICES.forEach((idx) => analyzeMarket(idx.symbol));
+      refreshDashboardUI(false);
+    }
+
+    function setStrategyFilter(mode) {
+      strategyFilter = mode;
+      document.querySelectorAll('.strat-btn').forEach((btn) => {
+        btn.className = 'strat-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-400 hover:text-white transition';
+      });
+      document.getElementById(`strat-${mode}`).className =
+        'strat-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-blue-600 text-white transition';
+
+      VOLATILITY_INDICES.forEach((idx) => analyzeMarket(idx.symbol));
+      refreshDashboardUI(false);
+    }
+
+    function updateThreshold() {
+      minAlertThreshold = parseInt(document.getElementById('thresholdSelect').value, 10);
+      VOLATILITY_INDICES.forEach((idx) => analyzeMarket(idx.symbol));
+      refreshDashboardUI(false);
+    }
+  </script>
+</body>
+</html>
