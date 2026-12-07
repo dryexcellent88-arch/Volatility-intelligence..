@@ -626,7 +626,6 @@
     let completedSignals = [];
     let btHits = 0;
     let btTotal = 0;
-    let btNetPnl = 0;
     let lastGeneratedSignalKey = '';
     let pendingLiveTrade = null;
 
@@ -1447,7 +1446,6 @@
       completedSignals = [];
       btHits = 0;
       btTotal = 0;
-      btNetPnl = 0;
       document.getElementById('btHitRate').textContent = '0 / 0';
       document.getElementById('btWinPct').textContent = '0.0%';
       document.getElementById('signalHistoryLog').innerHTML = `
