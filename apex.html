@@ -869,7 +869,7 @@
         clearInterval(heartbeatInterval);
         connectionGuard = null;
         heartbeatInterval = null;
-        if (appMode === 'live') {
+        if (appMode === 'live' || appMode === 'demo') {
           updateFeedBadge('offline');
           const reason = event.reason ? ` Reason: ${event.reason}` : '';
           showToast('Deriv Feed Disconnected', `Connection closed (code ${event.code}). Reconnecting shortly.${reason}`, '⚠️');
