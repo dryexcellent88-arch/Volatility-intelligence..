@@ -166,7 +166,7 @@
   </header>
 
   <div id="modeNotice" class="border-b border-purple-500/20 bg-purple-950/30 px-4 py-2 text-center text-[11px] font-semibold text-purple-200">
-    DEMO MODE · Simulated ticks and paper trading only. No real money is used.
+    DEMO MODE · Genuine Deriv market data with paper trading only. No real money is used.
   </div>
 
   <!-- NON-BLOCKING TOAST NOTIFICATION BANNER -->
@@ -706,7 +706,7 @@
     // =========================================================================
     function switchAppMode(mode) {
       if (mode !== 'demo' && mode !== 'live') return;
-      if (mode === appMode && (mode === 'demo' ? isSimulatedMode : ws && ws.readyState <= 1)) return;
+      if (mode === appMode && ws && ws.readyState <= 1) return;
 
       appMode = mode;
       pendingLiveTrade = null;
@@ -731,7 +731,7 @@
         demoBtn.className = 'rounded-lg bg-purple-600 px-3 py-2 text-[11px] font-extrabold text-white';
         liveBtn.className = 'rounded-lg px-3 py-2 text-[11px] font-extrabold text-slate-400';
         notice.className = 'border-b border-purple-500/20 bg-purple-950/30 px-4 py-2 text-center text-[11px] font-semibold text-purple-200';
-        notice.textContent = 'DEMO MODE · Simulated ticks and paper trading only. No real money is used.';
+        notice.textContent = 'DEMO MODE · Genuine Deriv market data with paper trading only. No real money is used.';
         connectBtn.classList.add('hidden');
         isAuthorized = false;
         document.getElementById('headerAccountLabel').textContent = 'Demo Paper';
@@ -739,7 +739,7 @@
         document.getElementById('tokenInputForm').classList.remove('hidden');
         document.getElementById('derivApiTokenInput').value = '';
         startFallbackSimulator();
-        showToast('Demo Mode Enabled', 'Practice with simulated prices and paper trades. This is not a live Deriv feed.', '🧪');
+        showToast('Demo Mode Enabled', 'Using genuine Deriv market prices. Trades remain paper-only; no real money is used.', '🧪');
       } else {
         demoBtn.className = 'rounded-lg px-3 py-2 text-[11px] font-extrabold text-slate-400';
         liveBtn.className = 'rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-extrabold text-white';
@@ -769,7 +769,7 @@
         socket = new WebSocket(DERIV_WS_URL);
         ws = socket;
       } catch (err) {
-        if (appMode === 'live') {
+        if (appMode === 'live' || appMode === 'demo') {
           updateFeedBadge('offline');
           showToast('Deriv Connection Failed', 'This browser could not create a WebSocket connection. Check your internet connection and try again.', '⚠️');
         }
@@ -778,18 +778,18 @@
 
       // Only let the current LIVE connection update the feed status.
       connectionGuard = setTimeout(() => {
-        if (appMode === 'live' && ws === socket && socket.readyState !== WebSocket.OPEN) {
+        if ((appMode === 'live' || appMode === 'demo') && ws === socket && socket.readyState !== WebSocket.OPEN) {
           updateFeedBadge('offline');
           showToast('Deriv Feed Unavailable', 'No WebSocket connection was established. Check your connection, then switch LIVE off and on to retry.', '⚠️');
         }
       }, 10000);
 
       socket.onopen = () => {
-        if (ws !== socket || appMode !== 'live') return;
+        if (ws !== socket) return;
         clearTimeout(connectionGuard);
         connectionGuard = null;
         stopFallbackSimulator();
-        updateFeedBadge('live');
+        updateFeedBadge(appMode === 'demo' ? 'demo-live' : 'live');
 
         // Keep the public market-data connection alive while the dashboard is open.
         heartbeatInterval = setInterval(() => {
@@ -801,7 +801,7 @@
         // Subscribe to all configured Volatility Indices in staggered requests.
         VOLATILITY_INDICES.forEach((idx, i) => {
           setTimeout(() => {
-            if (ws === socket && appMode === 'live' && socket.readyState === WebSocket.OPEN) {
+            if (ws === socket && (appMode === 'live' || appMode === 'demo') && socket.readyState === WebSocket.OPEN) {
               socket.send(JSON.stringify({
                 ticks_history: idx.symbol,
                 adjust_start_time: 1,
@@ -857,7 +857,7 @@
       };
 
       socket.onerror = () => {
-        if (ws === socket && appMode === 'live') {
+        if (ws === socket && (appMode === 'live' || appMode === 'demo')) {
           updateFeedBadge('offline');
           showToast('Deriv WebSocket Error', 'The browser could not maintain the Deriv connection. Check your network or browser restrictions.', '⚠️');
         }
@@ -875,7 +875,7 @@
           showToast('Deriv Feed Disconnected', `Connection closed (code ${event.code}). Reconnecting shortly.${reason}`, '⚠️');
           clearTimeout(reconnectTimer);
           reconnectTimer = setTimeout(() => {
-            if (appMode === 'live' && ws === socket) connectDerivWebSocket();
+            if ((appMode === 'live' || appMode === 'demo') && ws === socket) connectDerivWebSocket();
           }, 5000);
         }
       };
@@ -890,6 +890,10 @@
         badge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5';
         dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping';
         text.textContent = 'LIVE DERIV FEED';
+      } else if (mode === 'demo-live') {
+        badge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-300 border border-blue-500/30 flex items-center gap-1.5';
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse';
+        text.textContent = 'DEMO · LIVE DATA';
       } else if (mode === 'simulated') {
         badge.className = 'text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30 flex items-center gap-1.5';
         dot.className = 'w-1.5 h-1.5 rounded-full bg-purple-400';
@@ -906,34 +910,12 @@
     }
 
     function startFallbackSimulator() {
+      // DEMO mode uses genuine public Deriv prices; orders remain paper-only.
+      // Never fabricate prices or count synthetic ticks as market data.
       if (appMode !== 'demo') return;
-      if (isSimulatedMode) {
-        updateFeedBadge('simulated');
-        return;
-      }
-      isSimulatedMode = true;
-      updateFeedBadge('simulated');
-
-      // Seed 200 realistic ticks per index
-      VOLATILITY_INDICES.forEach((idx, i) => {
-        const base = 100 + i * 75;
-        const hist = [];
-        let cur = base;
-        for (let t = 0; t < 200; t++) {
-          cur += (Math.random() - 0.5) * 1.4;
-          hist.push(Number(cur.toFixed(idx.pip)));
-        }
-        processHistoryBatch(idx.symbol, hist);
-      });
-
-      simulationInterval = setInterval(() => {
-        VOLATILITY_INDICES.forEach((idx) => {
-          const m = marketData[idx.symbol];
-          const prev = m.lastPrice || 250;
-          const next = Number((prev + (Math.random() - 0.5) * 1.2).toFixed(idx.pip));
-          processIncomingTick(idx.symbol, next);
-        });
-      }, 1000);
+      isSimulatedMode = false;
+      clearInterval(simulationInterval);
+      connectDerivWebSocket();
     }
 
     function stopFallbackSimulator() {
