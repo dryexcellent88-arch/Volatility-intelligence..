@@ -1,4 +1,4 @@
-const CACHE='deriv-intelligence-v3';
+const CACHE='deriv-intelligence-v4';
 const FILES=['./','./index.html','./apex.html','./manifest.json'];
 self.addEventListener('install',event=>{
   self.skipWaiting();
