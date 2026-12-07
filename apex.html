@@ -603,6 +603,8 @@
     let appMode = 'demo';
     let simulationInterval = null;
     let reconnectTimer = null;
+    let connectionGuard = null;
+    let heartbeatInterval = null;
 
     let activeSymbol = '1HZ100V';
     let autoSwitchBest = true;
@@ -709,6 +711,10 @@
       appMode = mode;
       pendingLiveTrade = null;
       clearTimeout(reconnectTimer);
+      clearTimeout(connectionGuard);
+      clearInterval(heartbeatInterval);
+      connectionGuard = null;
+      heartbeatInterval = null;
       stopFallbackSimulator();
 
       if (ws) {
@@ -750,40 +756,53 @@
     // 3. DERIV WEBSOCKET MULTI-INDEX STREAMING & FALLBACK ENGINE
     // =========================================================================
     function connectDerivWebSocket() {
+      clearTimeout(connectionGuard);
+      clearInterval(heartbeatInterval);
       if (ws) {
-        try {
-          ws.onclose = null;
-          ws.close();
-        } catch (e) {}
+        try { ws.onclose = null; ws.close(); } catch (e) {}
       }
 
       updateFeedBadge('connecting');
 
+      let socket;
       try {
-        ws = new WebSocket(DERIV_WS_URL);
+        socket = new WebSocket(DERIV_WS_URL);
+        ws = socket;
       } catch (err) {
-        startFallbackSimulator();
+        if (appMode === 'live') {
+          updateFeedBadge('offline');
+          showToast('Deriv Connection Failed', 'This browser could not create a WebSocket connection. Check your internet connection and try again.', '⚠️');
+        }
         return;
       }
 
-      // Safety fallback if WebSocket hangs in sandboxed environments
-      const connectionGuard = setTimeout(() => {
-        if (!ws || ws.readyState !== WebSocket.OPEN) {
+      // Only let the current LIVE connection update the feed status.
+      connectionGuard = setTimeout(() => {
+        if (appMode === 'live' && ws === socket && socket.readyState !== WebSocket.OPEN) {
           updateFeedBadge('offline');
-          showToast('Deriv Feed Unavailable', 'Live mode is waiting for a Deriv WebSocket connection. Demo data is not being shown as live.', '⚠️');
+          showToast('Deriv Feed Unavailable', 'No WebSocket connection was established. Check your connection, then switch LIVE off and on to retry.', '⚠️');
         }
-      }, 6500);
+      }, 10000);
 
-      ws.onopen = () => {
+      socket.onopen = () => {
+        if (ws !== socket || appMode !== 'live') return;
         clearTimeout(connectionGuard);
+        connectionGuard = null;
         stopFallbackSimulator();
         updateFeedBadge('live');
 
-        // Subscribe to all 11 Volatility Indices staggered slightly to respect rate limits
+        // Keep the public market-data connection alive while the dashboard is open.
+        heartbeatInterval = setInterval(() => {
+          if (ws === socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ ping: 1 }));
+          }
+        }, 30000);
+
+        // Subscribe to all configured Volatility Indices in staggered requests.
         VOLATILITY_INDICES.forEach((idx, i) => {
           setTimeout(() => {
-            if (ws && ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({
+            if (ws === socket && appMode === 'live' && socket.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({
                 ticks_history: idx.symbol,
                 adjust_start_time: 1,
                 count: 200,
@@ -792,11 +811,12 @@
                 subscribe: 1
               }));
             }
-          }, i * 110);
+          }, i * 150);
         });
       };
 
-      ws.onmessage = (event) => {
+      socket.onmessage = (event) => {
+        if (ws !== socket) return;
         try {
           const data = JSON.parse(event.data);
 
@@ -805,7 +825,6 @@
             return;
           }
 
-          // Historical 200-tick batch response
           if (data.msg_type === 'history' && data.history && data.echo_req) {
             const sym = data.echo_req.ticks_history;
             if (marketData[sym]) {
@@ -814,7 +833,6 @@
             }
           }
 
-          // Real-time streaming tick
           if (data.msg_type === 'tick' && data.tick) {
             const sym = data.tick.symbol;
             if (marketData[sym]) {
@@ -823,28 +841,13 @@
             }
           }
 
-          // Account Authorization Response
-          if (data.msg_type === 'authorize' && data.authorize) {
-            handleAuthorizeSuccess(data.authorize);
-          }
-
-          // Live Balance Update Stream
+          if (data.msg_type === 'authorize' && data.authorize) handleAuthorizeSuccess(data.authorize);
           if (data.msg_type === 'balance' && data.balance) {
             authAccount.balance = Number(data.balance.balance);
             updateAuthorizedUI();
           }
-
-          // Price quote for a requested live contract
-          if (data.msg_type === 'proposal' && data.proposal) {
-            handleLiveProposal(data.proposal);
-          }
-
-          // Buy Contract Confirmation
-          if (data.msg_type === 'buy' && data.buy) {
-            handleBuyConfirmation(data.buy);
-          }
-
-          // Live Open Contract Settlement Tracking
+          if (data.msg_type === 'proposal' && data.proposal) handleLiveProposal(data.proposal);
+          if (data.msg_type === 'buy' && data.buy) handleBuyConfirmation(data.buy);
           if (data.msg_type === 'proposal_open_contract' && data.proposal_open_contract) {
             handleContractUpdate(data.proposal_open_contract);
           }
@@ -853,16 +856,26 @@
         }
       };
 
-      ws.onerror = () => {
-        if (appMode === 'live') updateFeedBadge('offline');
+      socket.onerror = () => {
+        if (ws === socket && appMode === 'live') {
+          updateFeedBadge('offline');
+          showToast('Deriv WebSocket Error', 'The browser could not maintain the Deriv connection. Check your network or browser restrictions.', '⚠️');
+        }
       };
 
-      ws.onclose = () => {
+      socket.onclose = (event) => {
+        if (ws !== socket) return;
+        clearTimeout(connectionGuard);
+        clearInterval(heartbeatInterval);
+        connectionGuard = null;
+        heartbeatInterval = null;
         if (appMode === 'live') {
           updateFeedBadge('offline');
+          const reason = event.reason ? ` Reason: ${event.reason}` : '';
+          showToast('Deriv Feed Disconnected', `Connection closed (code ${event.code}). Reconnecting shortly.${reason}`, '⚠️');
           clearTimeout(reconnectTimer);
           reconnectTimer = setTimeout(() => {
-            if (appMode === 'live') connectDerivWebSocket();
+            if (appMode === 'live' && ws === socket) connectDerivWebSocket();
           }, 5000);
         }
       };
@@ -893,7 +906,11 @@
     }
 
     function startFallbackSimulator() {
-      if (appMode !== 'demo' || isSimulatedMode) return;
+      if (appMode !== 'demo') return;
+      if (isSimulatedMode) {
+        updateFeedBadge('simulated');
+        return;
+      }
       isSimulatedMode = true;
       updateFeedBadge('simulated');
 
@@ -935,6 +952,9 @@
         showToast('Quote Request Failed', msg, '⚠️');
       } else if (data.msg_type === 'buy') {
         showToast('Trade Execution Error', msg, '❌');
+      } else {
+        const requestedSymbol = data.echo_req?.ticks_history || data.echo_req?.ticks || 'market data';
+        showToast('Deriv Market Data Error', `${requestedSymbol}: ${msg}`, '⚠️');
       }
     }
 
