@@ -765,6 +765,7 @@
       if (ws) {
         try { ws.onclose = null; ws.close(); } catch (e) {}
       }
+      ws = null;
 
       updateFeedBadge('connecting');
 
@@ -775,7 +776,9 @@
       } catch (err) {
         if (appMode === 'live' || appMode === 'demo') {
           updateFeedBadge('offline');
-          showToast('Deriv Connection Failed', 'This browser could not create a WebSocket connection. Check your internet connection and try again.', '⚠️');
+          if (appMode === 'demo') startFallbackSimulator();
+          showToast('Deriv Connection Failed', 'The browser could not create a Deriv WebSocket. Demo simulation will run if selected; the app will retry automatically.', '⚠️');
+          scheduleDerivReconnect(null);
         }
         return;
       }
