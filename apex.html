@@ -894,6 +894,7 @@
           showToast('Deriv Feed Disconnected', 'Connection closed (code ' + event.code + '). Retrying automatically.' + reason, '⚠️');
           scheduleDerivReconnect(socket);
         }
+      };
     }
 
     function updateFeedBadge(mode) {
