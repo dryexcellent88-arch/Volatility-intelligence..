@@ -605,6 +605,8 @@
     let reconnectTimer = null;
     let connectionGuard = null;
     let heartbeatInterval = null;
+    let reconnectAttempt = 0;
+    let lastFeedMessageAt = 0;
 
     let activeSymbol = '1HZ100V';
     let autoSwitchBest = true;
@@ -731,7 +733,7 @@
         demoBtn.className = 'rounded-lg bg-purple-600 px-3 py-2 text-[11px] font-extrabold text-white';
         liveBtn.className = 'rounded-lg px-3 py-2 text-[11px] font-extrabold text-slate-400';
         notice.className = 'border-b border-purple-500/20 bg-purple-950/30 px-4 py-2 text-center text-[11px] font-semibold text-purple-200';
-        notice.textContent = 'DEMO MODE · Genuine Deriv market data with paper trading only. No real money is used.';
+        notice.textContent = 'DEMO MODE · Uses Deriv prices when connected; clearly labelled simulated ticks if the feed is offline. Paper trading only.';
         connectBtn.classList.add('hidden');
         isAuthorized = false;
         document.getElementById('headerAccountLabel').textContent = 'Demo Paper';
@@ -739,7 +741,7 @@
         document.getElementById('tokenInputForm').classList.remove('hidden');
         document.getElementById('derivApiTokenInput').value = '';
         startFallbackSimulator();
-        showToast('Demo Mode Enabled', 'Using genuine Deriv market prices. Trades remain paper-only; no real money is used.', '🧪');
+        showToast('Demo Mode Enabled', 'Connecting to Deriv. If the feed is unavailable, clearly labelled simulated ticks will run for interface testing only.', '🧪');
       } else {
         demoBtn.className = 'rounded-lg px-3 py-2 text-[11px] font-extrabold text-slate-400';
         liveBtn.className = 'rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-extrabold text-white';
@@ -757,7 +759,9 @@
     // =========================================================================
     function connectDerivWebSocket() {
       clearTimeout(connectionGuard);
+      clearTimeout(reconnectTimer);
       clearInterval(heartbeatInterval);
+      reconnectTimer = null;
       if (ws) {
         try { ws.onclose = null; ws.close(); } catch (e) {}
       }
@@ -780,14 +784,23 @@
       connectionGuard = setTimeout(() => {
         if ((appMode === 'live' || appMode === 'demo') && ws === socket && socket.readyState !== WebSocket.OPEN) {
           updateFeedBadge('offline');
-          showToast('Deriv Feed Unavailable', 'No WebSocket connection was established. Check your connection, then switch LIVE off and on to retry.', '⚠️');
+          if (appMode === 'demo') startFallbackSimulator();
+          showToast('Deriv Feed Unavailable', appMode === 'demo'
+            ? 'Deriv did not connect. Demo is using clearly labelled simulated ticks while it retries.'
+            : 'Deriv did not connect. The dashboard will retry automatically; check your network and app ID.',
+            '⚠️');
+          try { socket.close(); } catch (e) {}
         }
       }, 10000);
 
       socket.onopen = () => {
         if (ws !== socket) return;
         clearTimeout(connectionGuard);
+        clearTimeout(reconnectTimer);
         connectionGuard = null;
+        reconnectTimer = null;
+        reconnectAttempt = 0;
+        lastFeedMessageAt = Date.now();
         stopFallbackSimulator();
         updateFeedBadge(appMode === 'demo' ? 'demo-live' : 'live');
 
@@ -819,6 +832,7 @@
         if (ws !== socket) return;
         try {
           const data = JSON.parse(event.data);
+          lastFeedMessageAt = Date.now();
 
           if (data.error) {
             handleDerivError(data);
@@ -859,7 +873,11 @@
       socket.onerror = () => {
         if (ws === socket && (appMode === 'live' || appMode === 'demo')) {
           updateFeedBadge('offline');
-          showToast('Deriv WebSocket Error', 'The browser could not maintain the Deriv connection. Check your network or browser restrictions.', '⚠️');
+          if (appMode === 'demo') startFallbackSimulator();
+          showToast('Deriv WebSocket Error', appMode === 'demo'
+            ? 'Deriv connection failed. Demo simulation is active while the app retries.'
+            : 'The Deriv connection failed. Automatic reconnection will be attempted; check network access and the app ID.',
+            '⚠️');
         }
       };
 
@@ -871,14 +889,11 @@
         heartbeatInterval = null;
         if (appMode === 'live' || appMode === 'demo') {
           updateFeedBadge('offline');
-          const reason = event.reason ? ` Reason: ${event.reason}` : '';
-          showToast('Deriv Feed Disconnected', `Connection closed (code ${event.code}). Reconnecting shortly.${reason}`, '⚠️');
-          clearTimeout(reconnectTimer);
-          reconnectTimer = setTimeout(() => {
-            if ((appMode === 'live' || appMode === 'demo') && ws === socket) connectDerivWebSocket();
-          }, 5000);
+          const reason = event.reason ? ' Reason: ' + event.reason : '';
+          if (appMode === 'demo') startFallbackSimulator();
+          showToast('Deriv Feed Disconnected', 'Connection closed (code ' + event.code + '). Retrying automatically.' + reason, '⚠️');
+          scheduleDerivReconnect(socket);
         }
-      };
     }
 
     function updateFeedBadge(mode) {
@@ -909,18 +924,70 @@
       }
     }
 
+    function scheduleDerivReconnect(socket) {
+      clearTimeout(reconnectTimer);
+      const delay = Math.min(30000, 2000 * Math.pow(2, reconnectAttempt));
+      reconnectAttempt = Math.min(reconnectAttempt + 1, 4);
+      reconnectTimer = setTimeout(() => {
+        if ((appMode === 'live' || appMode === 'demo') && ws === socket) {
+          connectDerivWebSocket();
+        }
+      }, delay);
+    }
+
     function startFallbackSimulator() {
-      // DEMO mode uses genuine public Deriv prices; orders remain paper-only.
-      // Never fabricate prices or count synthetic ticks as market data.
+      // Synthetic ticks are for DEMO interface/strategy plumbing tests only.
+      // They are labelled and never enter the genuine Deriv one-tick backtest.
       if (appMode !== 'demo') return;
-      isSimulatedMode = false;
-      clearInterval(simulationInterval);
-      connectDerivWebSocket();
+      if (ws && ws.readyState === WebSocket.OPEN) return;
+      if (simulationInterval) return;
+
+      isSimulatedMode = true;
+      updateFeedBadge('simulated');
+      showToast('Demo Simulation Active', 'Deriv is unavailable. Synthetic ticks are being used for testing only; they are not market data and are excluded from the performance tracker.', '🧪');
+
+      simulationInterval = setInterval(() => {
+        if (appMode !== 'demo' || (ws && ws.readyState === WebSocket.OPEN)) return;
+        VOLATILITY_INDICES.forEach((idx, index) => {
+          const m = marketData[idx.symbol];
+          if (!m) return;
+          const factor = Math.pow(10, m.pip);
+          const basePrice = Number.isFinite(m.lastPrice) ? m.lastPrice : 100 + (index * 25);
+          const baseUnits = Math.round(basePrice * factor);
+          const step = Math.floor(Math.random() * 21) - 10;
+          const nextPrice = Math.max(1, baseUnits + step) / factor;
+          processSyntheticTick(idx.symbol, nextPrice);
+        });
+      }, 1000);
     }
 
     function stopFallbackSimulator() {
       isSimulatedMode = false;
-      clearInterval(simulationInterval);
+      if (simulationInterval) clearInterval(simulationInterval);
+      simulationInterval = null;
+    }
+
+    function processSyntheticTick(symbol, quote) {
+      const m = marketData[symbol];
+      if (!m || appMode !== 'demo' || !isSimulatedMode) return;
+
+      const num = Number(quote);
+      if (!Number.isFinite(num)) return;
+      const d = extractLastDigit(num, m.pip);
+      m.prices.push(num);
+      m.digits.push(d);
+      if (m.prices.length > 250) {
+        m.prices.shift();
+        m.digits.shift();
+      }
+      for (let i = 0; i <= 9; i++) {
+        m.missStreaks[i] = i === d ? 0 : m.missStreaks[i] + 1;
+      }
+      m.lastPrice = num;
+      m.lastDigit = d;
+      totalTicksScanned++;
+      analyzeMarket(symbol);
+      refreshDashboardUI(symbol === activeSymbol);
     }
 
     function handleDerivError(data) {
@@ -950,7 +1017,7 @@
 
     function processHistoryBatch(symbol, prices) {
       const m = marketData[symbol];
-      if (!m || !Array.isArray(prices)) return;
+      if (!m || !Array.isArray(prices) || prices.length === 0) return;
 
       m.prices = [];
       m.digits = [];
