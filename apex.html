@@ -814,6 +814,17 @@
           }
         }, 30000);
 
+        // If the socket opens but no market history arrives, keep DEMO usable
+        // with clearly labelled synthetic ticks. LIVE never uses simulated prices.
+        setTimeout(() => {
+          if (ws === socket && appMode === 'demo' && totalTicksScanned === 0 && socket.readyState === WebSocket.OPEN) {
+            startFallbackSimulator(true);
+          } else if (ws === socket && appMode === 'live' && totalTicksScanned === 0 && socket.readyState === WebSocket.OPEN) {
+            showToast('No Market Data Yet', 'The Deriv socket opened but no market ticks arrived. Reconnecting; check the app ID and network if this repeats.', '⚠️');
+            try { socket.close(); } catch (e) {}
+          }
+        }, 15000);
+
         // Subscribe to all configured Volatility Indices in staggered requests.
         VOLATILITY_INDICES.forEach((idx, i) => {
           setTimeout(() => {
@@ -845,6 +856,10 @@
           if (data.msg_type === 'history' && data.history && data.echo_req) {
             const sym = data.echo_req.ticks_history;
             if (marketData[sym]) {
+              if (appMode === 'demo' && isSimulatedMode) {
+                stopFallbackSimulator();
+                updateFeedBadge('demo-live');
+              }
               if (data.pip_size !== undefined) marketData[sym].pip = data.pip_size;
               processHistoryBatch(sym, data.history.prices);
             }
@@ -853,6 +868,10 @@
           if (data.msg_type === 'tick' && data.tick) {
             const sym = data.tick.symbol;
             if (marketData[sym]) {
+              if (appMode === 'demo' && isSimulatedMode) {
+                stopFallbackSimulator();
+                updateFeedBadge('demo-live');
+              }
               if (data.tick.pip_size !== undefined) marketData[sym].pip = data.tick.pip_size;
               processIncomingTick(sym, data.tick.quote);
             }
@@ -939,11 +958,12 @@
       }, delay);
     }
 
-    function startFallbackSimulator() {
+    function startFallbackSimulator(force = false) {
       // Synthetic ticks are for DEMO interface/strategy plumbing tests only.
       // They are labelled and never enter the genuine Deriv one-tick backtest.
+      // force=true is used only when a socket opens but fails to deliver market data.
       if (appMode !== 'demo') return;
-      if (ws && ws.readyState === WebSocket.OPEN) return;
+      if (!force && ws && ws.readyState === WebSocket.OPEN) return;
       if (simulationInterval) return;
 
       isSimulatedMode = true;
