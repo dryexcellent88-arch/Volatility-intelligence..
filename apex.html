@@ -377,7 +377,7 @@
               </svg>
               <div class="absolute top-2 flex flex-col items-center">
                 <span id="gaugeCenterPct" class="font-mono text-base font-extrabold text-white">52%</span>
-                <span class="text-[9px] uppercase tracking-wider text-slate-400">Edge Score</span>
+                <span class="text-[9px] uppercase tracking-wider text-slate-400">Heuristic Score · Not Probability</span>
               </div>
             </div>
 
@@ -396,8 +396,8 @@
           <!-- 6 Algorithm Confidence Progress Bars -->
           <div class="pt-4">
             <div class="flex items-center justify-between mb-3.5">
-              <h3 class="text-sm font-extrabold text-white">Algorithm Confidence</h3>
-              <span class="text-[10px] font-mono text-slate-400">Heuristic Components</span>
+              <h3 class="text-sm font-extrabold text-white">Descriptive Signal Indicators</h3>
+              <span class="text-[10px] font-mono text-slate-400">Not independent models</span>
             </div>
 
             <div class="space-y-3">
@@ -434,7 +434,7 @@
               </div>
 
               <div class="grid grid-cols-12 items-center gap-2">
-                <span class="col-span-5 text-xs font-medium text-slate-300 truncate">Composite Trend</span>
+                <span class="col-span-5 text-xs font-medium text-slate-300 truncate">Derived Trend Index</span>
                 <div class="col-span-5 h-1.5 bg-[#1e293b] rounded-full overflow-hidden">
                   <div id="bar-neural" class="algo-fill h-full bg-blue-600 rounded-full" style="width: 55%"></div>
                 </div>
@@ -442,7 +442,7 @@
               </div>
 
               <div class="grid grid-cols-12 items-center gap-2">
-                <span class="col-span-5 text-xs font-medium text-slate-300 truncate">Composite Balance</span>
+                <span class="col-span-5 text-xs font-medium text-slate-300 truncate">Derived Balance Index</span>
                 <div class="col-span-5 h-1.5 bg-[#1e293b] rounded-full overflow-hidden">
                   <div id="bar-deep" class="algo-fill h-full bg-blue-600 rounded-full" style="width: 49%"></div>
                 </div>
@@ -457,7 +457,7 @@
           <div class="flex items-center justify-between mb-3">
             <div>
               <h3 class="text-sm font-extrabold text-white">1-Tick Signal Performance Tracker</h3>
-              <p class="text-[11px] text-slate-400">Checks only the first tick after each signal. Hit rate is not proof of profitability.</p>
+              <p class="text-[11px] text-slate-400">Real Deriv ticks only. One next-tick hit is compared with a 10% random baseline; not proof of an edge.</p>
             </div>
             <button onclick="resetBacktester()" class="text-[11px] font-semibold text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-[#152038] border border-slate-700/70">
               Reset
@@ -471,7 +471,7 @@
               <span id="btHitRate" class="font-mono text-sm font-extrabold text-white">0 / 0</span>
             </div>
             <div class="bg-[#090f1d] border border-slate-800 rounded-xl p-2.5 text-center">
-              <span class="block text-[10px] uppercase text-slate-400 font-bold">1-Tick Hit Rate</span>
+              <span class="block text-[10px] uppercase text-slate-400 font-bold">Hit Rate (10% baseline)</span>
               <span id="btWinPct" class="font-mono text-sm font-extrabold text-blue-400">0.0%</span>
             </div>
             <div class="bg-[#090f1d] border border-slate-800 rounded-xl p-2.5 text-center">
@@ -543,7 +543,7 @@
           Connect & Sync Balance
         </button>
         <p class="text-[11px] text-slate-400 leading-relaxed">
-          Create a token in <strong>Deriv → Settings → API token</strong> with <strong>Read</strong> and <strong>Trade</strong> permissions. Use a REAL account token only in LIVE mode. The token is kept in this page's memory and is not saved by this app.
+          Account authorization is retained for market-data diagnostics only. Real-money order placement is disabled in this build. Never share your API token in chat or publish it in this repository.
         </p>
       </div>
 
@@ -746,11 +746,11 @@
         demoBtn.className = 'rounded-lg px-3 py-2 text-[11px] font-extrabold text-slate-400';
         liveBtn.className = 'rounded-lg bg-emerald-600 px-3 py-2 text-[11px] font-extrabold text-white';
         notice.className = 'border-b border-emerald-500/20 bg-emerald-950/30 px-4 py-2 text-center text-[11px] font-semibold text-emerald-200';
-        notice.textContent = 'LIVE MODE · Prices come from Deriv. Real-account trading requires a REAL token and an extra confirmation.';
+        notice.textContent = 'LIVE DATA MODE · Prices come from Deriv; real-money order placement is disabled while safeguards are reviewed.';
         connectBtn.classList.remove('hidden');
         updateFeedBadge('connecting');
         connectDerivWebSocket();
-        showToast('Live Mode Selected', 'Connecting to Deriv market data. Connect a REAL account only when you are ready to trade.', '🌐');
+        showToast('Live Data Mode', 'Market data can be monitored, but real-money order placement is currently disabled.', '🌐');
       }
     }
 
@@ -1549,7 +1549,8 @@
     }
 
     // =========================================================================
-    // 8. DERIV API TOKEN AUTHORIZATION & 1-TAP DIGITMATCH EXECUTION
+    // 8. DERIV API TOKEN AUTHORIZATION & GUARDED DIGITMATCH EXECUTION
+    // Real-money order placement is intentionally disabled pending full validation.
     // =========================================================================
     function toggleAccountModal(show) {
       const modal = document.getElementById('accountModal');
@@ -1643,6 +1644,10 @@
     }
 
     function executeMatchesTrade() {
+      if (appMode === 'live') {
+        showToast('Live Trading Disabled', 'Real-money Digit Match orders are temporarily disabled while quote validation and settlement safeguards are reviewed. Use DEMO for testing.', '🛡️');
+        return;
+      }
       const m = marketData[activeSymbol];
       const stake = parseFloat(document.getElementById('tradeStakeInput').value);
 
