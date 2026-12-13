@@ -1,7 +1,7 @@
 {
-  "name": "Deriv Volatility Intelligence",
-  "short_name": "Deriv Intelligence",
-  "description": "Live Forex, Gold and Indices market scanner",
+  "name": "APEX QUANT — Deriv Intelligence",
+  "short_name": "APEX QUANT",
+  "description": "Deriv Matches Digits and Volatility Intelligence dashboard",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#07111f",
