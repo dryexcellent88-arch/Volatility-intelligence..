@@ -722,6 +722,7 @@
       if (mode !== 'demo' && mode !== 'live') return;
       if (mode === appMode && ws && ws.readyState <= 1) return;
 
+      if (mode !== 'demo') stopDemoOver3Bot();
       appMode = mode;
       pendingLiveTrade = null;
       clearTimeout(reconnectTimer);
