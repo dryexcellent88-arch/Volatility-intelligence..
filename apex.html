@@ -287,6 +287,10 @@
               </button>
             </div>
 
+            <div class="flex items-center gap-2">
+              <button id="demoBotStartBtn" onclick="startDemoOver3Bot()" class="px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-extrabold">Start Demo Bot</button>
+              <button id="demoBotStopBtn" onclick="stopDemoOver3Bot()" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold" disabled>Stop</button>
+            </div>
             <!-- 1-Tap Execute Trade Controls -->
             <div class="flex items-center gap-2">
               <div class="flex items-center bg-[#090f1d] border border-slate-700 rounded-xl px-2.5 py-1.5">
@@ -632,6 +636,14 @@
     let btTotal = 0;
     let lastGeneratedSignalKey = '';
     let pendingLiveTrade = null;
+    let pendingDemoOver3 = null;
+    let demoBotRunning = false;
+    let demoBotNetProfit = 0;
+    let demoBotNextStake = 1;
+    let demoBotLastRequestAt = 0;
+    let demoBotWins = 0;
+    let demoBotLosses = 0;
+
 
     // =========================================================================
     // 1. INITIALIZATION & UI BOOTSTRAP
@@ -882,7 +894,10 @@
             authAccount.balance = Number(data.balance.balance);
             updateAuthorizedUI();
           }
-          if (data.msg_type === 'proposal' && data.proposal) handleLiveProposal(data.proposal);
+          if (data.msg_type === 'proposal' && data.proposal) {
+            handleDemoOver3Proposal(data.proposal);
+            handleLiveProposal(data.proposal);
+          }
           if (data.msg_type === 'buy' && data.buy) handleBuyConfirmation(data.buy);
           if (data.msg_type === 'proposal_open_contract' && data.proposal_open_contract) {
             handleContractUpdate(data.proposal_open_contract);
@@ -1011,6 +1026,7 @@
       m.lastDigit = d;
       totalTicksScanned++;
       analyzeMarket(symbol);
+      // Synthetic fallback ticks are never allowed to place or settle demo bot trades.
       refreshDashboardUI(symbol === activeSymbol);
     }
 
@@ -1021,6 +1037,7 @@
         document.getElementById('authorizeSubmitBtn').disabled = false;
         showToast('Authorization Failed', msg, '⚠️');
       } else if (data.msg_type === 'proposal') {
+        pendingDemoOver3 = null;
         pendingLiveTrade = null;
         showToast('Quote Request Failed', msg, '⚠️');
       } else if (data.msg_type === 'buy') {
@@ -1087,11 +1104,15 @@
       m.lastDigit = d;
       totalTicksScanned++;
 
+      // Resolve only a previously quoted paper contract on the next genuine tick.
+      settleDemoOver3OnTick(symbol, d);
+
       // Advance Paper-Trade Backtester for pending signals on this symbol
       evaluatePendingSignalsOnTick(symbol, d);
 
       // Re-run quant analysis on this market
       analyzeMarket(symbol);
+      evaluateDemoOver3Signal(symbol, d);
 
       // Check if Auto-Switch should focus on a higher-ranked opportunity
       if (autoSwitchBest) {
@@ -1641,6 +1662,105 @@
       }
       if (appMode === 'live') connectDerivWebSocket();
       showToast('Disconnected', 'The authenticated WebSocket session has been closed. Public market data will reconnect.', '🔌');
+    }
+
+    // DEMO-only Digit Over 3 paper engine. It requests quotes but never sends a buy.
+    function startDemoOver3Bot() {
+      if (appMode !== 'demo') {
+        showToast('DEMO Only', 'Switch to DEMO mode before starting the paper bot.', '🛡️');
+        return;
+      }
+      if (isSimulatedMode || !ws || ws.readyState !== WebSocket.OPEN) {
+        showToast('Real Deriv Feed Required', 'The bot is paused until genuine Deriv ticks are connected. Synthetic ticks are not used for trades.', '⚠️');
+        return;
+      }
+      demoBotRunning = true;
+      demoBotNetProfit = 0;
+      demoBotNextStake = 1;
+      demoBotWins = 0;
+      demoBotLosses = 0;
+      pendingDemoOver3 = null;
+      demoBotLastRequestAt = 0;
+      document.getElementById('demoBotStartBtn').disabled = true;
+      document.getElementById('demoBotStopBtn').disabled = false;
+      document.getElementById('demoBotStartBtn').textContent = 'Bot Running';
+      showToast('Demo Bot Started', 'Scanning genuine Deriv ticks for a Digit Over 3 signal. No real orders will be placed.', '🧪');
+    }
+
+    function stopDemoOver3Bot() {
+      demoBotRunning = false;
+      pendingDemoOver3 = null;
+      const start = document.getElementById('demoBotStartBtn');
+      const stop = document.getElementById('demoBotStopBtn');
+      if (start) { start.disabled = false; start.textContent = 'Start Demo Bot'; }
+      if (stop) stop.disabled = true;
+    }
+
+    function evaluateDemoOver3Signal(symbol, digit) {
+      if (!demoBotRunning || appMode !== 'demo' || isSimulatedMode || pendingDemoOver3) return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) { stopDemoOver3Bot(); return; }
+      const m = marketData[symbol];
+      if (!m || m.digits.length < 100 || m.confidence < minAlertThreshold) return;
+      // Signal must align with the Over 3 side: the analysis target is 4–9.
+      if (m.predictedDigit < 4 || Date.now() - demoBotLastRequestAt < 12000) return;
+      const stake = Math.round(demoBotNextStake * 100) / 100;
+      const remainingLossRoom = 30 + demoBotNetProfit;
+      if (stake > remainingLossRoom) {
+        stopDemoOver3Bot();
+        showToast('Demo Stop-Loss Guard', 'Next stake would exceed the $30 session loss limit. Bot stopped.', '🛑');
+        return;
+      }
+      pendingDemoOver3 = { symbol, shortName: m.short, stake, quoteRequestedAt: Date.now() };
+      demoBotLastRequestAt = Date.now();
+      ws.send(JSON.stringify({
+        proposal: 1, amount: stake, basis: 'stake', contract_type: 'DIGITOVER',
+        currency: 'USD', duration: 1, duration_unit: 't',
+        underlying_symbol: symbol, barrier: '3'
+      }));
+    }
+
+    function handleDemoOver3Proposal(proposal) {
+      if (!pendingDemoOver3 || !demoBotRunning || appMode !== 'demo') return;
+      const ask = Number(proposal.ask_price);
+      const payout = Number(proposal.payout);
+      if (!proposal.id || !Number.isFinite(ask) || ask <= 0 || !Number.isFinite(payout) || payout <= 0) {
+        pendingDemoOver3 = null;
+        showToast('Demo Quote Unavailable', 'Deriv did not return a valid Over 3 quote. Waiting for the next signal.', '⚠️');
+        return;
+      }
+      pendingDemoOver3.askPrice = ask;
+      pendingDemoOver3.payout = payout;
+      pendingDemoOver3.waitingForTick = true;
+      // No buy request is sent: settlement is a paper simulation using the next genuine tick.
+    }
+
+    function settleDemoOver3OnTick(symbol, digit) {
+      if (!pendingDemoOver3 || !pendingDemoOver3.waitingForTick || pendingDemoOver3.symbol !== symbol) return;
+      const trade = pendingDemoOver3;
+      pendingDemoOver3 = null;
+      const won = digit > 3;
+      const profit = won ? trade.payout - trade.askPrice : -trade.askPrice;
+      demoBotNetProfit = Math.round((demoBotNetProfit + profit) * 100) / 100;
+      if (won) {
+        demoBotWins++;
+        demoBotNextStake = 1;
+      } else {
+        demoBotLosses++;
+        demoBotNextStake = Math.round(trade.stake * 2.1 * 100) / 100;
+      }
+      showToast(won ? 'Demo Over 3 Won' : 'Demo Over 3 Lost',
+        `${trade.shortName}: next digit ${digit}; paper P/L ${profit >= 0 ? '+' : ''}${profit.toFixed(2)}. Session: ${demoBotNetProfit.toFixed(2)}.`, won ? '🧪' : '⚠️');
+      if (demoBotNetProfit >= 15) {
+        stopDemoOver3Bot();
+        showToast('Demo Take-Profit Reached', 'Session profit reached +$15. Bot stopped.', '🎯');
+      } else if (demoBotNetProfit <= -30) {
+        stopDemoOver3Bot();
+        showToast('Demo Stop-Loss Reached', 'Session loss reached -$30. Bot stopped.', '🛑');
+      }
+      if (demoBotRunning) {
+        document.getElementById('demoBotStartBtn').textContent =
+          `Running · ${demoBotWins}W/${demoBotLosses}L · ${demoBotNetProfit.toFixed(2)}`;
+      }
     }
 
     function executeMatchesTrade() {
