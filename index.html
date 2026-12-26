@@ -4,34 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07111f">
-<meta name="description" content="APEX QUANT combines Deriv Matches Digits analysis and Volatility Intelligence in one dashboard.">
-<link rel="manifest" href="manifest.json">
-<title>APEX QUANT — Deriv Intelligence</title>
+<meta name="description" content="APEX QUANT independent Deriv Matches Digits analysis and statistical journal.">
+<link rel="manifest" href="./manifest.json">
+<title>APEX QUANT — Matches Digits Intelligence</title>
 <style>
-:root{color-scheme:dark;--bg:#07111f;--panel:#101d30;--line:#29415b;--muted:#9aacc2;--text:#eef5ff;--cyan:#38d9e6}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#173a58 0%,var(--bg) 58%);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
-header{max-width:1200px;margin:auto;padding:15px 16px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:11px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#37dce5,#2864b8);display:grid;place-items:center;color:#061321;font-weight:950;font-size:20px}.brand h1{font-size:17px;margin:0}.brand p{font-size:11px;color:var(--muted);margin:3px 0 0}.pill{font-size:11px;color:#f5c76b;border:1px solid var(--line);border-radius:30px;padding:7px 10px}
-main{max-width:1200px;margin:auto;padding:0 14px 22px}.intro{border:1px solid var(--line);border-radius:17px;background:linear-gradient(120deg,#142b43,#102036);padding:15px 17px;margin-bottom:12px}.intro strong{color:var(--cyan);font-size:11px;letter-spacing:1.3px}.intro h2{font-size:clamp(19px,4vw,26px);margin:5px 0}.intro p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
-nav{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}.tab{border:1px solid #35506e;border-radius:11px;padding:11px 15px;background:#0b192a;color:var(--text);font-weight:800;font-size:13px;cursor:pointer}.tab[aria-selected=true]{background:linear-gradient(110deg,#1aaebd,#2876c5);color:#041521;border-color:transparent}.view{width:100%;height:calc(100dvh - 220px);min-height:650px;border:1px solid var(--line);border-radius:15px;background:#07111f;display:block}.view[hidden]{display:none}.note{font-size:11px;color:#8195ad;line-height:1.5;margin:10px 2px}
-@media(max-width:600px){header{padding-top:12px}.pill{display:none}.view{height:calc(100dvh - 245px);min-height:620px}.tab{flex:1;padding:11px 8px}}
+*{box-sizing:border-box}body{margin:0;background:#07111f;color:#eef5ff;font:15px system-ui,sans-serif;min-height:100vh}.shell{max-width:1100px;margin:auto;padding:0 12px}iframe{display:block;width:100%;height:100dvh;min-height:780px;border:0;background:#07111f}noscript{display:block;padding:20px;color:#f3c66b}
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="logo">AQ</div><div><h1>APEX QUANT</h1><p>Deriv Matches Digits · Volatility Intelligence</p></div></div><div class="pill">UNIFIED DASHBOARD</div></header>
-<main>
-<section class="intro"><strong>ONE TRADING INTELLIGENCE WORKSPACE</strong><h2>Analyse digits. Scan volatility. Stay connected.</h2><p>Choose a workspace below. Both original dashboards are preserved and run inside this unified application. Live market data still requires a working Deriv WebSocket connection.</p></section>
-<nav aria-label="Dashboard sections">
-<button class="tab" id="digitsTab" aria-selected="true" type="button">APEX QUANT · Matches Digits</button>
-<button class="tab" id="marketTab" aria-selected="false" type="button">Volatility Intelligence</button>
-</nav>
-<iframe class="view" id="digitsView" title="APEX QUANT Matches Digits dashboard" src="./apex.html"></iframe>
-<iframe class="view" id="marketView" title="Volatility Intelligence dashboard" src="./intelligence.html" hidden></iframe>
-<p class="note">Important: Demo simulations, if shown inside APEX QUANT, are simulated and are not live Deriv prices. Signals are analytical estimates, not guaranteed predictions. Live order placement is not enabled by this combined home screen.</p>
-</main>
+<noscript>Enable JavaScript to use APEX QUANT.</noscript>
+<div class="shell"><iframe title="APEX QUANT Matches Digits Analyzer" src="./apex.html"></iframe></div>
 <script>
-const digitsTab=document.getElementById('digitsTab'),marketTab=document.getElementById('marketTab'),digitsView=document.getElementById('digitsView'),marketView=document.getElementById('marketView');
-function show(which){const digits=which==='digits';digitsView.hidden=!digits;marketView.hidden=digits;digitsTab.setAttribute('aria-selected',String(digits));marketTab.setAttribute('aria-selected',String(!digits));}
-digitsTab.addEventListener('click',()=>show('digits'));marketTab.addEventListener('click',()=>show('market'));
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
 </script>
-</body></html>
+</body>
+</html>
