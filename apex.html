@@ -100,6 +100,7 @@ function connect(){
    return;
   }
   if(m.msg_type==='tick'&&m.tick){
+   if(m.subscription&&m.subscription.id)subscriptionId=m.subscription.id;
    if(m.tick.symbol&&activeSymbol&&m.tick.symbol!==activeSymbol)return;
    addTick(m.tick.quote,m.tick.epoch,m.tick.pip_size);
    setStatus('LIVE TICKS RECEIVING',true);
