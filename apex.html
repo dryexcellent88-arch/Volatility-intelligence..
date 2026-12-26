@@ -1,134 +1,26 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#07111f">
-<title>APEX QUANT — Matches Digits Intelligence</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07111f"><title>APEX QUANT | Matches Digits</title>
 <style>
-:root{color-scheme:dark;--bg:#07111f;--panel:#101d30;--panel2:#14263d;--line:#29415b;--muted:#9aacc2;--text:#eef5ff;--cyan:#38d9e6;--green:#39d99a;--amber:#f3c66b;--red:#ff7886}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#173a58 0%,var(--bg) 58%);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
-header{max-width:1100px;margin:auto;padding:17px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:11px}.logo{width:43px;height:43px;border-radius:13px;background:linear-gradient(135deg,#37dce5,#2864b8);display:grid;place-items:center;color:#061321;font-weight:950;font-size:20px}.brand h1{font-size:18px;margin:0;letter-spacing:.6px}.brand p{font-size:11px;color:var(--muted);margin:3px 0 0}.status{font-size:11px;color:var(--green);border:1px solid #28634f;border-radius:30px;padding:7px 10px;white-space:nowrap}
-main{max-width:1100px;margin:auto;padding:0 14px 32px}.hero,.panel{border:1px solid var(--line);border-radius:17px;background:linear-gradient(145deg,#142b43,#101d30);padding:16px;margin-bottom:13px}.hero strong{color:var(--cyan);font-size:11px;letter-spacing:1.4px}.hero h2{font-size:clamp(20px,4vw,27px);margin:5px 0}.hero p{margin:0;color:var(--muted);font-size:12px;line-height:1.55}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.panel h3{font-size:14px;margin:0 0 12px}.muted{color:var(--muted)}.small{font-size:11px;color:var(--muted);line-height:1.5}
-textarea,input,select{width:100%;background:#081525;border:1px solid #35506e;color:var(--text);border-radius:11px;padding:12px;font:inherit;outline:none}textarea{min-height:110px;resize:vertical}input:focus,textarea:focus,select:focus{border-color:var(--cyan)}
-button{border:0;border-radius:11px;padding:11px 14px;background:linear-gradient(110deg,#1aaebd,#2876c5);color:#041521;font-weight:850;font-size:12px;cursor:pointer}button.secondary{background:#1a2e46;color:var(--text);border:1px solid #35506e}button.danger{background:#4a2632;color:#ffdce1;border:1px solid #79404d}button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.metric{background:#091728;border:1px solid #29415b;border-radius:12px;padding:12px}.metric span{display:block;font-size:10px;color:var(--muted)}.metric b{display:block;font-size:22px;margin-top:4px;font-variant-numeric:tabular-nums}
-.digits{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;margin-top:12px}.digit{background:#0a192b;border:1px solid #2d4763;border-radius:9px;padding:9px 2px;text-align:center}.digit b{font-size:16px;display:block}.digit span{font-size:10px;color:var(--muted)}
-.signal{border:1px solid #28634f;background:#0b2b29;border-radius:14px;padding:14px}.signal .big{font-size:26px;font-weight:900;color:var(--green)}.signal p{font-size:12px;color:#c6ddd8;line-height:1.5;margin:5px 0 0}
-.strategy{background:#0a192b;border:1px solid #29415b;border-radius:12px;padding:12px}.strategy b{display:block;font-size:13px}.strategy span{font-size:11px;color:var(--muted);line-height:1.5}
-.bar{height:7px;background:#20344b;border-radius:20px;overflow:hidden;margin-top:7px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#21b6c7,#39d99a);width:0}
-table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:9px 7px;border-bottom:1px solid #263c55;text-align:left}th{color:var(--muted);font-weight:650}
-footer{max-width:1100px;margin:auto;padding:0 14px 28px;color:#8195ad;font-size:11px;line-height:1.55}
-@media(max-width:640px){header{padding:13px 14px}.grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.digits{gap:4px}.digit{padding:8px 1px}.status{font-size:10px;padding:6px 8px}}
-</style>
-</head>
-<body>
-<header><div class="brand"><div class="logo">AQ</div><div><h1>APEX QUANT</h1><p>DERIV MATCHES DIGITS · INDEPENDENT ANALYZER</p></div></div><div class="status">● OFFLINE ANALYSIS</div></header>
-<main>
-<section class="hero"><strong>INDEPENDENT DIGIT INTELLIGENCE</strong><h2>Study the digits. Measure the evidence.</h2><p>Enter or paste the last digits from your own Deriv observations. APEX QUANT calculates historical distributions and strategy estimates on this device. It does not connect to Deriv, read live prices, or place trades.</p></section>
-<section class="panel">
-<h3>1 · Digit input</h3>
-<p class="small">Enter digits from 0 to 9 in order, oldest first. You can paste a sequence with spaces, commas or line breaks, or add digits one by one.</p>
-<textarea id="sequence" placeholder="Example: 1 7 3 3 8 0 4 9 2 6"></textarea>
-<div class="actions"><button id="analyseBtn">Analyse sequence</button><button class="secondary" id="addBtn">Add one digit</button><button class="secondary" id="undoBtn">Undo last</button><button class="danger" id="clearBtn">Clear data</button></div>
-<div class="grid" style="margin-top:12px">
-<div><label class="small" for="singleDigit">Add a single observed digit</label><input id="singleDigit" inputmode="numeric" maxlength="1" placeholder="0–9"></div>
-<div><label class="small" for="contract">Contract view</label><select id="contract"><option value="matches">Matches (selected digit)</option><option value="differs">Differs (not selected digit)</option></select></div>
-</div>
-<p id="inputMessage" class="small" aria-live="polite">No sequence loaded yet.</p>
-</section>
-<section class="panel">
-<h3>2 · Statistical overview</h3>
-<div class="metrics">
-<div class="metric"><span>OBSERVATIONS</span><b id="count">0</b></div>
-<div class="metric"><span>MOST FREQUENT</span><b id="common">—</b></div>
-<div class="metric"><span>LAST DIGIT</span><b id="last">—</b></div>
-<div class="metric"><span>UNIQUE DIGITS</span><b id="unique">0/10</b></div>
-</div>
-<div class="digits" id="digitGrid"></div>
-<p class="small" id="distributionNote">Add observations to calculate the digit distribution.</p>
-</section>
-<div class="grid">
-<section class="panel">
-<h3>3 · Strategy comparison</h3>
-<div class="strategy"><b>Strategy A · Full-sample frequency</b><span>Ranks digits by their share of the complete entered sample.</span><div class="bar"><i id="fullBar"></i></div><span id="fullText">Waiting for data</span></div>
-<div class="strategy" style="margin-top:9px"><b>Strategy B · Recent-window frequency</b><span>Uses the most recent 20 observations to highlight short-term changes.</span><div class="bar"><i id="recentBar"></i></div><span id="recentText">Waiting for data</span></div>
-<div class="strategy" style="margin-top:9px"><b>Strategy C · Transition pattern</b><span>Checks which digit most often followed the current last digit in your sample.</span><div class="bar"><i id="transitionBar"></i></div><span id="transitionText">Waiting for enough transitions</span></div>
-</section>
-<section class="panel">
-<h3>4 · Analysis signal</h3>
-<div class="signal"><div class="small">TOP HISTORICAL MATCH CANDIDATE</div><div class="big" id="candidate">—</div><p id="signalText">Enter at least 20 observations before reviewing the strategy estimates.</p></div>
-<div style="margin-top:12px"><label class="small" for="target">Selected Matches / Differs digit</label><select id="target"></select></div>
-<p class="small" id="contractText" style="margin-top:9px">Matches baseline on a fair ten-digit process: 10%. Differs baseline: 90%.</p>
-</section>
-</div>
-<section class="panel">
-<h3>5 · Session log</h3>
-<p class="small">Record an outcome manually after checking what happened. This is for tracking your own observations, not automatic trading.</p>
-<div class="grid">
-<div><label class="small" for="outcomeDigit">Actual next digit</label><input id="outcomeDigit" inputmode="numeric" maxlength="1" placeholder="0–9"></div>
-<div><label class="small" for="predictedDigit">Candidate you were tracking</label><select id="predictedDigit"></select></div>
-</div>
-<div class="actions"><button id="recordBtn">Record result</button><button class="secondary" id="exportBtn">Export CSV</button></div>
-<div class="metrics" style="margin-top:12px">
-<div class="metric"><span>TRACKED RESULTS</span><b id="tracked">0</b></div>
-<div class="metric"><span>HITS</span><b id="hits">0</b></div>
-<div class="metric"><span>HIT RATE</span><b id="hitRate">—</b></div>
-<div class="metric"><span>RECENT HIT RATE</span><b id="recentHit">—</b></div>
-</div>
-<div style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Time</th><th>Candidate</th><th>Actual</th><th>Result</th></tr></thead><tbody id="logBody"><tr><td colspan="4" class="muted">No results recorded.</td></tr></tbody></table></div>
-</section>
-<section class="panel">
-<h3>6 · How to use APEX QUANT responsibly</h3>
-<ul class="small" style="padding-left:19px;line-height:1.8;margin-bottom:0">
-<li>Collect a sufficiently large sample from the exact market and session you are studying.</li>
-<li>Enter digits in chronological order, oldest to newest. Do not mix different indices in one sample.</li>
-<li>Compare all three strategies. A disagreement between strategies is a reason to wait, not force a trade.</li>
-<li>Historical frequency is descriptive, not proof that a digit is due or that it will repeat.</li>
-<li>On a fair independent 0–9 process, each digit's next-occurrence probability remains 10%, regardless of past streaks.</li>
-<li>Test your decision rules on a Deriv demo account first. This application never places orders.</li>
-</ul>
-</section>
-</main>
-<footer>APEX QUANT is an independent statistical journal and analysis aid. It has no Deriv feed, no account login, no API token and no automated execution. Estimates are not guaranteed predictions or financial advice. Data is stored locally in this browser unless you export it.</footer>
+:root{color-scheme:dark;--bg:#07111f;--card:#101f33;--card2:#0b192a;--line:#263e59;--muted:#91a5bf;--txt:#eff6ff;--cyan:#38d8e6;--green:#4cdda6;--gold:#f4c66b;--red:#ff8290}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#183d5c 0%,var(--bg) 58%);color:var(--txt);font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}header{max-width:900px;margin:auto;padding:16px;display:flex;justify-content:space-between;align-items:center}.brand{display:flex;align-items:center;gap:10px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#42e1e7,#3676d1);display:grid;place-items:center;color:#061421;font-weight:950}.brand b{letter-spacing:1px}.brand small{display:block;color:var(--muted);font-size:10px;margin-top:2px}.pill{font-size:10px;color:var(--gold);border:1px solid #69552c;border-radius:20px;padding:7px 9px}main{max-width:900px;margin:auto;padding:0 13px 30px}.intro{padding:16px 4px 13px}.eyebrow{font-size:10px;letter-spacing:1.5px;color:var(--cyan);font-weight:800}.intro h1{font-size:clamp(23px,5vw,31px);margin:5px 0}.intro p{font-size:12px;line-height:1.55;color:var(--muted);margin:0}.card{background:linear-gradient(145deg,#142940,#0e1b2d);border:1px solid var(--line);border-radius:17px;padding:15px;margin:0 0 12px}.step{font-size:10px;color:var(--cyan);font-weight:850;letter-spacing:1.2px}.card h2{font-size:15px;margin:5px 0 12px}.hint{font-size:11px;color:var(--muted);line-height:1.5;margin:7px 0}label{font-size:11px;color:#afc1d6;display:block;margin:0 0 6px}select,textarea,input{width:100%;background:#071525;color:var(--txt);border:1px solid #35516e;border-radius:11px;padding:12px;font:inherit;outline:none}select:focus,textarea:focus,input:focus{border-color:var(--cyan)}textarea{min-height:100px;resize:vertical}.field{margin-bottom:12px}.btn{border:0;border-radius:11px;padding:12px 15px;background:linear-gradient(110deg,#26bdc9,#327fd1);color:#041521;font-weight:850;font-size:12px;width:100%;cursor:pointer}.btn2{background:#1a3049;color:var(--txt);border:1px solid #38516c}.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px}.stat small{display:block;font-size:9px;color:var(--muted)}.stat strong{display:block;font-size:21px;margin-top:3px}.digitgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:10px}.digit{background:#091829;border:1px solid #2b4560;border-radius:10px;text-align:center;padding:9px 2px}.digit b{display:block;font-size:17px}.digit span{font-size:10px;color:var(--muted)}.result{background:#082a2a;border:1px solid #28634f;border-radius:13px;padding:13px}.result strong{font-size:25px;color:var(--green)}.result p{font-size:11px;line-height:1.5;color:#c4ddd6;margin:5px 0 0}.rowstat{display:flex;justify-content:space-between;gap:10px;font-size:12px;margin:12px 0 5px}.track{height:7px;border-radius:9px;background:#23364c;overflow:hidden}.track i{display:block;height:100%;background:linear-gradient(90deg,#28bbca,#4cdda6);width:0}.notice{font-size:10px;color:var(--muted);line-height:1.55;margin:12px 2px 0}.hidden{display:none}footer{max-width:900px;margin:auto;padding:0 14px 25px;color:#8095ad;font-size:10px;line-height:1.5}@media(min-width:650px){.twocol{display:grid;grid-template-columns:1fr 1fr;gap:12px}.digitgrid{grid-template-columns:repeat(10,1fr)}}
+</style></head><body>
+<header><div class="brand"><div class="logo">AQ</div><div><b>APEX QUANT</b><small>MATCHES DIGITS INTELLIGENCE</small></div></div><div class="pill">INDEPENDENT ANALYSIS</div></header>
+<main><section class="intro"><div class="eyebrow">DERIV SYNTHETIC INDICES</div><h1>Market analysis, made simple.</h1><p>Choose your index, add recent market digits, then tap Analyse Market. Your results are saved separately for each index on this device.</p></section>
+<section class="card"><div class="step">STEP 1</div><h2>Select your market</h2><div class="field"><label for="market">VOLATILITY INDEX</label><select id="market"><option>Volatility 10 Index</option><option>Volatility 25 Index</option><option>Volatility 50 Index</option><option>Volatility 75 Index</option><option>Volatility 100 Index</option><option>Volatility 10 (1s) Index</option><option>Volatility 25 (1s) Index</option><option>Volatility 50 (1s) Index</option><option>Volatility 75 (1s) Index</option><option>Volatility 100 (1s) Index</option></select><p class="hint">Keep each index's observations separate. Select the same index you are viewing on Deriv.</p></div></section>
+<section class="card"><div class="step">STEP 2</div><h2>Enter the latest market digits</h2><div class="field"><label for="digits">PASTE DIGITS — oldest first, newest last</label><textarea id="digits" placeholder="Example: 1 7 3 3 8 0 4 9 2 6 1 5 7 3 8 2 0 4 6 9"></textarea><p class="hint">Paste digits from your Deriv tick history. Spaces, commas and line breaks are accepted.</p></div><button class="btn" id="analyse">ANALYSE MARKET</button><div class="btnrow"><button class="btn btn2" id="add">Add one digit</button><button class="btn btn2" id="clear">Clear this index</button></div><div class="field" style="margin-top:12px;margin-bottom:0"><label for="one">Single new digit (0–9)</label><input id="one" inputmode="numeric" maxlength="1" placeholder="Type one digit"></div><p class="hint" id="message" aria-live="polite">No market digits loaded for this index.</p></section>
+<section class="card"><div class="step">STEP 3</div><h2>Market analysis</h2><div class="stats"><div class="stat"><small>DIGITS ANALYSED</small><strong id="total">0</strong></div><div class="stat"><small>TOP FREQUENCY</small><strong id="top">—</strong></div><div class="stat"><small>LAST DIGIT</small><strong id="last">—</strong></div></div><div class="digitgrid" id="grid"></div><p class="hint" id="summary">Your digit distribution will appear here after analysis.</p></section>
+<div class="twocol"><section class="card"><div class="step">STEP 4</div><h2>Strategy dashboard</h2><div class="rowstat"><span>Full sample leader</span><b id="full">—</b></div><div class="track"><i id="fullbar"></i></div><div class="rowstat"><span>Recent 20 leader</span><b id="recent">—</b></div><div class="track"><i id="recentbar"></i></div><div class="rowstat"><span>Transition after last digit</span><b id="trans">—</b></div><div class="track"><i id="transbar"></i></div><p class="hint">These are historical counts in the digits you entered, not live predictions.</p></section>
+<section class="card"><div class="step">STEP 5</div><h2>Matches / Differs study</h2><div class="field"><label for="contract">CONTRACT TYPE</label><select id="contract"><option value="matches">Matches</option><option value="differs">Differs</option></select></div><div class="field"><label for="target">SELECT DIGIT</label><select id="target"></select></div><div class="result"><div class="hint">OBSERVED IN YOUR SAMPLE</div><strong id="contractRate">—</strong><p id="contractInfo">Select a contract and analyse a sample to see its historical occurrence.</p></div></section></div>
+<section class="card"><div class="step">IMPORTANT</div><h2>What this screen can and cannot do</h2><p class="hint">APEX QUANT currently works as an independent analysis tool. It does not connect to Deriv or receive automatic live ticks. You must enter the digits you observe. Historical patterns cannot guarantee the next digit; on a fair independent 0–9 process, each digit has a 10% chance on each tick. Use a Deriv demo account for testing and never treat a historical leader as a sure signal.</p></section>
+</main><footer>APEX QUANT · No Deriv login, API token or trade execution. Your entered digits are stored locally in this browser, separately for each selected index.</footer>
 <script>
-(()=>{
-const $=id=>document.getElementById(id);
-let digits=[],records=[];
-try{digits=JSON.parse(localStorage.getItem('aq_digits_v2')||'[]');records=JSON.parse(localStorage.getItem('aq_records_v2')||'[]');if(!Array.isArray(digits)||!digits.every(x=>Number.isInteger(x)&&x>=0&&x<=9))digits=[];if(!Array.isArray(records))records=[];}catch(e){digits=[];records=[];}
-const save=()=>{try{localStorage.setItem('aq_digits_v2',JSON.stringify(digits));localStorage.setItem('aq_records_v2',JSON.stringify(records));}catch(e){}};
-const counts=a=>Array.from({length:10},(_,d)=>a.filter(x=>x===d).length);
-const pct=(n,d)=>d?100*n/d:0;
-const ranked=c=>c.map((n,d)=>({d,n,p:pct(n,c.reduce((a,b)=>a+b,0))})).sort((a,b)=>b.n-a.n||a.d-b.d);
-const parse=s=>(s.match(/[0-9]/g)||[]).map(Number);
-function setOptions(){['target','predictedDigit'].forEach(id=>{$(id).innerHTML=Array.from({length:10},(_,d)=>'<option value="'+d+'">'+d+'</option>').join('');});}
-function analyse(){
-$('sequence').value=digits.join(' ');$('count').textContent=digits.length;$('last').textContent=digits.length?digits[digits.length-1]:'—';$('unique').textContent=new Set(digits).size+'/10';
-const c=counts(digits),r=ranked(c),top=r[0];$('common').textContent=digits.length?top.d:'—';
-$('digitGrid').innerHTML=c.map((n,d)=>'<div class="digit"><b>'+d+'</b><span>'+n+' · '+pct(n,digits.length).toFixed(1)+'%</span></div>').join('');
-$('distributionNote').textContent=digits.length?'Each bar is the observed share in this sample. No live market feed is used.':'Add observations to calculate the digit distribution.';
-const recent=digits.slice(-20),rc=counts(recent),rt=ranked(rc)[0];
-let pairs=[];for(let i=0;i<digits.length-1;i++)if(digits[i]===digits[digits.length-1])pairs.push(digits[i+1]);
-const tc=counts(pairs),tr=ranked(tc)[0],transitionN=pairs.length;
-$('fullBar').style.width=(top?.p||0)+'%';$('fullText').textContent=digits.length?'Digit '+top.d+': '+top.n+'/'+digits.length+' ('+top.p.toFixed(1)+'%)':'Waiting for data';
-$('recentBar').style.width=(rt?.p||0)+'%';$('recentText').textContent=recent.length?'Recent digit '+rt.d+': '+rt.n+'/'+recent.length+' ('+rt.p.toFixed(1)+'%)':'Waiting for data';
-$('transitionBar').style.width=(tr?.p||0)+'%';$('transitionText').textContent=transitionN?'After '+digits[digits.length-1]+', digit '+tr.d+' followed '+tr.n+'/'+transitionN+' times ('+tr.p.toFixed(1)+'%)':'No matching previous transition in sample';
-const ready=digits.length>=20;$('candidate').textContent=ready?'Digit '+top.d:'Need 20+ digits';
-$('signalText').textContent=ready?'Full-sample leader: '+top.p.toFixed(1)+'%. Recent leader: '+rt.d+' ('+rt.p.toFixed(1)+'%). Transition leader: '+(transitionN?tr.d+' ('+tr.p.toFixed(1)+'%)':'not available')+'. This is a historical ranking, not a next-tick prediction.':'Enter '+(20-digits.length)+' more observations to unlock the comparison summary.';
-updateContract();renderRecords();save();
-}
-function updateContract(){const d=Number($('target').value||0),mode=$('contract').value,c=counts(digits),n=digits.length,observed=pct(c[d],n);$('contractText').textContent=mode==='matches'?'Digit '+d+' appeared in '+c[d]+'/'+n+' observations ('+observed.toFixed(1)+'%). Fair-process reference: 10%.':'Digits other than '+d+' appeared in '+(n-c[d])+'/'+n+' observations ('+(100-observed).toFixed(1)+'%). Fair-process reference: 90%.';}
-function renderRecords(){const n=records.length,h=records.filter(x=>x.hit).length,recent=records.slice(0,10),rh=recent.length?recent.filter(x=>x.hit).length/recent.length*100:0;$('tracked').textContent=n;$('hits').textContent=h;$('hitRate').textContent=n?(h/n*100).toFixed(1)+'%':'—';$('recentHit').textContent=recent.length?rh.toFixed(1)+'%':'—';$('logBody').innerHTML=records.length?records.slice(0,12).map(x=>'<tr><td>'+new Date(x.time).toLocaleString()+'</td><td>'+x.candidate+'</td><td>'+x.actual+'</td><td style="color:'+(x.hit?'#39d99a':'#ff7886')+'">'+(x.hit?'HIT':'MISS')+'</td></tr>').join(''):'<tr><td colspan="4" class="muted">No results recorded.</td></tr>';}
-$('analyseBtn').onclick=()=>{const a=parse($('sequence').value);if(!a.length){$('inputMessage').textContent='No digits found. Enter digits from 0 to 9.';return;}digits=a.slice(-5000);$('inputMessage').textContent='Loaded '+digits.length+' digits. Oldest to newest.';analyse();};
-$('addBtn').onclick=()=>{const v=$('singleDigit').value.trim();if(!/^[0-9]$/.test(v)){$('inputMessage').textContent='Enter exactly one digit from 0 to 9.';return;}digits.push(Number(v));digits=digits.slice(-5000);$('singleDigit').value='';$('inputMessage').textContent='Added digit '+v+'.';analyse();};
-$('undoBtn').onclick=()=>{if(digits.length)digits.pop();analyse();$('inputMessage').textContent='Removed the most recent digit.';};
-$('clearBtn').onclick=()=>{if(!confirm('Clear all entered digits and recorded results on this device?'))return;digits=[];records=[];$('inputMessage').textContent='Local data cleared.';analyse();};
-$('recordBtn').onclick=()=>{const a=$('outcomeDigit').value.trim();if(!/^[0-9]$/.test(a)){alert('Enter the actual digit from 0 to 9.');return;}const candidate=Number($('predictedDigit').value);records.unshift({time:Date.now(),candidate,actual:Number(a),hit:candidate===Number(a)});records=records.slice(0,200);$('outcomeDigit').value='';analyse();};
-$('contract').onchange=updateContract;$('target').onchange=updateContract;
-$('exportBtn').onclick=()=>{const rows=[['time','candidate','actual','result'],...records.map(x=>[new Date(x.time).toISOString(),x.candidate,x.actual,x.hit?'HIT':'MISS'])];const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='apex-quant-session-log.csv';a.click();URL.revokeObjectURL(url);};
-setOptions();analyse();
+(()=>{const $=id=>document.getElementById(id);let all={};let market=$('market').value;try{all=JSON.parse(localStorage.getItem('aq_market_samples_v3')||'{}');if(!all||typeof all!=='object'||Array.isArray(all))all={};}catch(e){all={};}const get=()=>Array.isArray(all[market])?all[market]:[];const save=()=>localStorage.setItem('aq_market_samples_v3',JSON.stringify(all));const counts=a=>Array.from({length:10},(_,d)=>a.filter(x=>x===d).length);const rank=c=>c.map((n,d)=>({d,n,p:c.reduce((x,y)=>x+y,0)?100*n/c.reduce((x,y)=>x+y,0):0})).sort((a,b)=>b.n-a.n||a.d-b.d);const pct=(n,d)=>d?100*n/d:0;const parse=s=>(s.match(/[0-9]/g)||[]).map(Number);
+for(let d=0;d<10;d++)$('target').add(new Option(String(d),String(d)));
+function render(){const a=get(),n=a.length,c=counts(a),r=rank(c),recent=a.slice(-20),rr=rank(counts(recent));$('digits').value=a.join(' ');$('total').textContent=n;$('top').textContent=n?String(r[0].d):'—';$('last').textContent=n?String(a[n-1]):'—';$('grid').innerHTML=c.map((v,d)=>'<div class="digit"><b>'+d+'</b><span>'+v+' · '+pct(v,n).toFixed(0)+'%</span></div>').join('');$('summary').textContent=n?'Index: '+market+'. Highest historical frequency is digit '+r[0].d+' ('+r[0].n+'/'+n+', '+r[0].p.toFixed(1)+'%).':'Enter observed digits to build this market sample.';$('full').textContent=n?'Digit '+r[0].d+' · '+r[0].p.toFixed(1)+'%':'—';$('fullbar').style.width=(n?r[0].p:0)+'%';$('recent').textContent=recent.length?'Digit '+rr[0].d+' · '+rr[0].p.toFixed(1)+'%':'—';$('recentbar').style.width=(recent.length?rr[0].p:0)+'%';let follows=[];if(n)for(let i=0;i<n-1;i++)if(a[i]===a[n-1])follows.push(a[i+1]);const tr=rank(counts(follows))[0];$('trans').textContent=follows.length?'Digit '+tr.d+' · '+tr.p.toFixed(1)+'%':'Not enough data';$('transbar').style.width=(follows.length?tr.p:0)+'%';contract();save();}
+function contract(){const a=get(),n=a.length,d=Number($('target').value||0),hits=a.filter(x=>x===d).length,isM=$('contract').value==='matches',v=isM?hits:n-hits;$('contractRate').textContent=n?pct(v,n).toFixed(1)+'%':'—';$('contractInfo').textContent=n?(isM?'Digit '+d+' appeared '+hits+' times in '+n+' observations.':'Any digit except '+d+' appeared '+v+' times in '+n+' observations.'):'No sample entered yet. Fair-process reference: Matches 10%, Differs 90%.';}
+$('analyse').onclick=()=>{const a=parse($('digits').value);if(!a.length){$('message').textContent='Please paste or enter digits from 0 to 9.';return;}all[market]=a.slice(-3000);$('message').textContent='Analysis complete: '+all[market].length+' observations for '+market+'.';render();};
+$('add').onclick=()=>{const v=$('one').value.trim();if(!/^[0-9]$/.test(v)){$('message').textContent='Type one digit from 0 to 9 in the box above.';return;}all[market]=[...get(),Number(v)].slice(-3000);$('one').value='';$('message').textContent='Added digit '+v+' to '+market+'.';render();};
+$('clear').onclick=()=>{if(!confirm('Clear saved digits for '+market+' only?'))return;all[market]=[];$('message').textContent='This index sample has been cleared.';render();};
+$('market').onchange=()=>{market=$('market').value;$('message').textContent='Loaded saved sample for '+market+'.';render();};$('contract').onchange=contract;$('target').onchange=contract;render();
 })();
-</script>
-</body>
-</html>
+</script></body></html>
