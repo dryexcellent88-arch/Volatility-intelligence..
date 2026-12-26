@@ -1,7 +1,7 @@
 {
-  "name": "APEX QUANT — Deriv Intelligence",
+  "name": "APEX QUANT — Matches Digits Intelligence",
   "short_name": "APEX QUANT",
-  "description": "Deriv Matches Digits and Volatility Intelligence dashboard",
+  "description": "Independent Deriv Matches Digits statistical analysis tool",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#07111f",
