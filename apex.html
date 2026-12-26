@@ -13,69 +13,166 @@ footer{padding:0 16px 24px;color:#8095ad;font-size:10px;line-height:1.6}
 </style>
 </head>
 <body>
-<header><div class="brand"><div class="logo">AQ</div><div><b>APEX QUANT</b><small>DERIV DIGITS · CONTRACT MODE</small></div></div><div class="pill">INDEPENDENT MODE</div></header>
+<header><div class="brand"><div class="logo">AQ</div><div><b>APEX QUANT</b><small>DERIV DIGITS · CONTRACT MODE</small></div></div><div class="pill" id="feedStatus">CONNECTING TO DERIV</div></header>
 <main>
 <section class="intro"><div class="eyebrow">CONTRACT-SPECIFIC DASHBOARD</div><h1>Choose what you want to analyse.</h1><p>Select one contract. The dashboard will show only the controls and explanation for that contract.</p></section>
 <section class="card"><div class="step">01 · MARKET</div><h2>Select volatility index</h2><label for="market">VOLATILITY INDEX</label><select id="market">
-<option>Volatility 10 Index</option><option>Volatility 25 Index</option><option>Volatility 50 Index</option><option>Volatility 75 Index</option><option>Volatility 100 Index</option><option>Volatility 10 (1s) Index</option><option>Volatility 25 (1s) Index</option><option>Volatility 50 (1s) Index</option><option>Volatility 75 (1s) Index</option><option>Volatility 100 (1s) Index</option></select></section>
+<option value="">Loading live Deriv indices…</option></select></section>
 <section class="card"><div class="step">02 · CONTRACT TYPE</div><h2>Select one contract only</h2><div class="contracts" id="contracts">
 <button class="contract active" data-contract="Matches">MATCHES</button><button class="contract" data-contract="Differs">DIFFERS</button><button class="contract" data-contract="Under">UNDER</button><button class="contract" data-contract="Over">OVER</button><button class="contract" data-contract="Even">EVEN</button><button class="contract" data-contract="Odd">ODD</button></div>
 <div class="field" id="digitField"><label for="targetDigit">PREDICTION DIGIT (0–9)</label><select id="targetDigit"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></div>
 <div class="field hidden" id="barrierField"><label for="barrier">BARRIER DIGIT (0–9)</label><select id="barrier"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></div>
 <p class="hint" id="contractHelp">Matches: the last digit at contract expiry must equal your selected prediction digit.</p>
-<button class="btn" id="generate">CHECK UNDER SIGNAL CONDITIONS</button>
-<div class="result" aria-live="polite"><small id="resultLabel">SIGNAL STATUS · MATCHES MODE</small><div class="number" id="digit" style="font-size:clamp(34px,9vw,52px)">WAIT</div><div class="status" id="resultText">No verified market tick data is available. APEX QUANT will not invent a prediction.</div></div>
-<div class="stats"><div class="stat"><small>VERIFIED TICKS AVAILABLE</small><b id="total">0</b></div><div class="stat"><small>CONFIRMED SIGNALS</small><b id="lastCount">0</b></div></div>
-<p class="hint">Signal rule: WAIT unless sufficient genuine market tick data is available and the selected contract conditions pass the analysis. This version has no live or imported tick feed, so it cannot issue a valid trading signal yet.</p></section>
-<section class="card"><div class="step">03 · SELECTED CONTRACT ONLY</div><h2 id="analysisTitle">Matches analysis</h2><p class="hint" id="analysisText">A Matches contract wins only if the final digit equals your selected prediction digit.</p><div class="notice">Important: this independent tool does not connect to Deriv, receive live prices, calculate a genuine market edge or place trades. Randomly generated digits do not predict the next market tick. Use a Deriv demo account for testing.</div></section>
+<button class="btn" id="generate">ANALYSE LIVE TICKS</button>
+<div class="result" aria-live="polite"><small id="resultLabel">SIGNAL STATUS · MATCHES MODE</small><div class="number" id="digit" style="font-size:clamp(34px,9vw,52px)">WAIT</div><div class="status" id="resultText">Connecting to Deriv public market data. No prediction will be shown until genuine ticks arrive.</div></div>
+<div class="stats"><div class="stat"><small>GENUINE TICKS LOADED</small><b id="total">0</b></div><div class="stat"><small>LIVE LAST DIGIT</small><b id="lastCount">—</b></div><div class="stat"><small>LIVE PRICE</small><b id="livePrice">—</b></div><div class="stat"><small>HISTORICAL SAMPLE</small><b id="sampleSize">0 / 1000</b></div></div><div class="card" style="margin-top:12px;background:#091a2b"><h2>Live digit distribution</h2><p class="hint" id="feedMessage">Waiting for the Deriv market feed…</p><div id="digitDistribution" class="history"><span class="empty">No live ticks yet.</span></div><p class="hint" id="contractStats">Contract statistics will appear after genuine ticks arrive.</p></div>
+<p class="hint">Analysis uses genuine Deriv tick history and live updates. Historical digit frequency describes the sample only; it does not predict or guarantee the next tick.</p></section>
+<section class="card"><div class="step">03 · SELECTED CONTRACT ONLY</div><h2 id="analysisTitle">Matches analysis</h2><p class="hint" id="analysisText">A Matches contract wins only if the final digit equals your selected prediction digit.</p><div class="notice">Important: live market data is read-only. Frequency statistics are descriptive, not a proven trading edge. APEX QUANT does not place trades or guarantee outcomes. Test any strategy on a Deriv demo account.</div></section>
 <section class="card"><div class="step">04 · SIGNAL LOG</div><h2>Confirmed signal history</h2><div class="history" id="history"><span class="empty">No confirmed signals. WAIT is active.</span></div><button class="btn" id="clear" style="background:#1a3049;color:#eff7ff;border:1px solid #38516c">CLEAR SIGNAL LOG FOR THIS INDEX AND CONTRACT</button></section>
 </main>
-<footer>APEX QUANT · Independent random digit tool · No Deriv connection or trade execution. History is saved locally in this browser, separately for each market and contract.</footer>
+<footer>APEX QUANT V6 · Genuine Deriv public market data · Read-only analysis · No trade execution. Live ticks are sourced directly from Deriv; historical frequency is not a forecast.</footer>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
-const key='aq_signal_log_v3';
-const contracts=['Matches','Differs','Under','Over','Even','Odd'];
-let active='Matches', logs={};
-try{logs=JSON.parse(localStorage.getItem(key)||'{}');if(!logs||typeof logs!=='object'||Array.isArray(logs))logs={};}catch(e){logs={};}
-const market=()=>$('market').value;
-const storeKey=()=>market()+'|'+active;
-const entries=()=>Array.isArray(logs[storeKey()])?logs[storeKey()]:[];
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(logs));}catch(e){}};
+const WS_URL='wss://api.derivws.com/trading/v1/options/ws/public';
+const MIN_SAMPLE=1000, MAX_TICKS=5000;
+let ws=null, reconnectTimer=null, reconnectDelay=2000, activeSymbol='', subscriptionId=null;
+let ticks=[], pipSize=2, symbols=[], active='Matches', logs={};
 const help={
-Matches:'Matches wins when the expiry digit equals the chosen digit.',
-Differs:'Differs wins when the expiry digit is different from the chosen digit.',
-Under:'Under wins when the expiry digit is lower than the selected barrier.',
-Over:'Over wins when the expiry digit is higher than the selected barrier.',
-Even:'Even wins when the expiry digit is 0, 2, 4, 6 or 8.',
-Odd:'Odd wins when the expiry digit is 1, 3, 5, 7 or 9.'
+Matches:'Matches: expiry digit equals the selected digit.',
+Differs:'Differs: expiry digit differs from the selected digit.',
+Under:'Under: expiry digit is lower than the selected barrier.',
+Over:'Over: expiry digit is higher than the selected barrier.',
+Even:'Even: expiry digit is 0, 2, 4, 6 or 8.',
+Odd:'Odd: expiry digit is 1, 3, 5, 7 or 9.'
 };
-function render(){
-const a=entries();
-$('total').textContent='0';
-$('lastCount').textContent=a.length;
-$('history').innerHTML=a.length?a.slice(-20).reverse().map(x=>'<span class="chip">'+String(x).replace(/[&<>"]/g,'')+'</span>').join(''):'<span class="empty">No confirmed signals. WAIT is active.</span>';
-$('contractHelp').textContent=help[active];
-$('analysisTitle').textContent=active+' analysis';
-$('analysisText').textContent=help[active]+' A valid signal requires genuine recent market ticks; this independent build currently has no tick feed.';
-$('resultLabel').textContent='SIGNAL STATUS · '+active.toUpperCase()+' MODE';
-$('digit').textContent='WAIT';
-$('resultText').textContent='No verified market tick data is connected or imported. No prediction or trade signal can be confirmed.';
-$('digitField').classList.toggle('hidden',!(active==='Matches'||active==='Differs'));
-$('barrierField').classList.toggle('hidden',!(active==='Under'||active==='Over'));
-document.querySelectorAll('.contract').forEach(b=>{const on=b.dataset.contract===active;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
+const selectedDigit=()=>Number($('targetDigit').value);
+const barrier=()=>Number($('barrier').value);
+function setStatus(t,ok=false){$('feedStatus').textContent=t;$('feedStatus').style.color=ok?'#54dda9':'#f4c66b';}
+function send(o){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify(o));}
+function digitOf(q,p=pipSize){
+ const n=Number(q); if(!Number.isFinite(n)) return null;
+ const fixed=n.toFixed(Math.max(0,Math.min(10,p)));
+ const ds=fixed.replace(/\D/g,''); return ds.length?Number(ds.slice(-1)):null;
 }
-document.querySelectorAll('.contract').forEach(b=>b.addEventListener('click',()=>{active=b.dataset.contract;render();}));
+function addTick(quote,epoch,precision){
+ const q=Number(quote); if(!Number.isFinite(q))return;
+ if(Number.isInteger(precision))pipSize=precision;
+ const d=digitOf(q);
+ if(d===null)return;
+ const t={quote:q,epoch:Number(epoch)||Date.now()/1000,digit:d};
+ const last=ticks[ticks.length-1];
+ if(last&&last.epoch===t.epoch&&last.quote===t.quote)return;
+ ticks.push(t); if(ticks.length>MAX_TICKS)ticks=ticks.slice(-MAX_TICKS);
+ render();
+}
+function getName(x){return x.display_name||x.name||x.symbol||'';}
+function discover(list){
+ const found=(list||[]).filter(x=>/volatility/i.test(getName(x)) && x.symbol);
+ if(!found.length){setStatus('NO VOLATILITY INDICES FOUND');$('feedMessage').textContent='Deriv returned no active Volatility Indices. Reconnecting and checking again.';return;}
+ symbols=found.sort((a,b)=>getName(a).localeCompare(getName(b),undefined,{numeric:true}));
+ const sel=$('market'), previous=sel.value;
+ sel.innerHTML='';
+ symbols.forEach(x=>{const o=document.createElement('option');o.value=x.symbol;o.textContent=getName(x);sel.appendChild(o);});
+ const keep=symbols.find(x=>x.symbol===previous);
+ const preferred=keep||symbols.find(x=>/Volatility 10 Index/i.test(getName(x)))||symbols[0];
+ sel.value=preferred.symbol;
+ changeSymbol();
+}
+function connect(){
+ clearTimeout(reconnectTimer);
+ setStatus('CONNECTING TO DERIV');
+ try{ws=new WebSocket(WS_URL);}catch(e){scheduleReconnect();return;}
+ ws.onopen=()=>{
+  reconnectDelay=2000;setStatus('DERIV FEED CONNECTED',true);
+  send({active_symbols:'full',req_id:1});
+ };
+ ws.onmessage=(ev)=>{
+  let m;try{m=JSON.parse(ev.data);}catch(e){return;}
+  if(m.error){$('feedMessage').textContent='Deriv feed error: '+m.error.message;return;}
+  if(m.msg_type==='active_symbols'){discover(m.active_symbols||[]);return;}
+  if(m.msg_type==='history'&&m.history){
+   const prices=m.history.prices||[], times=m.history.times||[];
+   if(m.pip_size!==undefined)pipSize=m.pip_size;
+   ticks=[];
+   prices.forEach((p,i)=>addTick(p,times[i],pipSize));
+   $('feedMessage').textContent='Loaded genuine historical ticks from Deriv. Live streaming is starting.';
+   return;
+  }
+  if(m.msg_type==='tick'&&m.tick){
+   if(m.tick.symbol&&activeSymbol&&m.tick.symbol!==activeSymbol)return;
+   addTick(m.tick.quote,m.tick.epoch,m.tick.pip_size);
+   setStatus('LIVE TICKS RECEIVING',true);
+  }
+ };
+ ws.onerror=()=>setStatus('FEED CONNECTION ERROR');
+ ws.onclose=()=>{setStatus('FEED DISCONNECTED');scheduleReconnect();};
+}
+function scheduleReconnect(){
+ clearTimeout(reconnectTimer);
+ reconnectTimer=setTimeout(()=>{reconnectDelay=Math.min(reconnectDelay*1.7,30000);connect();},reconnectDelay);
+}
+function changeSymbol(){
+ const sym=$('market').value;if(!sym)return;
+ if(subscriptionId)send({forget:subscriptionId});
+ activeSymbol=sym;subscriptionId=null;ticks=[];
+ $('total').textContent='0';$('lastCount').textContent='—';$('livePrice').textContent='—';$('sampleSize').textContent='0 / '+MIN_SAMPLE;
+ $('digitDistribution').innerHTML='<span class="empty">Loading genuine tick history…</span>';
+ $('feedMessage').textContent='Requesting historical ticks and live stream for '+($('market').selectedOptions[0]?.textContent||sym)+'.';
+ if(ws&&ws.readyState===WebSocket.OPEN){
+  send({ticks_history:sym,count:MIN_SAMPLE,end:'latest',style:'ticks',req_id:2});
+  send({ticks:sym,subscribe:1,req_id:3});
+ }
+ render();
+}
+function frequency(){
+ const c=Array(10).fill(0);ticks.forEach(t=>c[t.digit]++);
+ return c;
+}
+function contractRate(c){
+ const n=ticks.length;if(!n)return null;
+ const d=frequency();
+ if(active==='Matches')return d[selectedDigit()]/n;
+ if(active==='Differs')return 1-d[selectedDigit()]/n;
+ if(active==='Under')return d.slice(0,barrier()).reduce((a,b)=>a+b,0)/n;
+ if(active==='Over')return d.slice(barrier()+1).reduce((a,b)=>a+b,0)/n;
+ if(active==='Even')return [0,2,4,6,8].reduce((a,x)=>a+d[x],0)/n;
+ return [1,3,5,7,9].reduce((a,x)=>a+d[x],0)/n;
+}
+function render(){
+ const n=ticks.length,last=ticks[n-1],counts=frequency();
+ $('total').textContent=n.toLocaleString();
+ $('lastCount').textContent=last?String(last.digit):'—';
+ $('livePrice').textContent=last?last.quote.toFixed(pipSize):'—';
+ $('sampleSize').textContent=Math.min(n,MIN_SAMPLE)+' / '+MIN_SAMPLE;
+ $('digitDistribution').innerHTML=counts.map((v,i)=>'<span class="chip">'+i+': '+v+'</span>').join('');
+ const rate=contractRate(counts);
+ $('contractStats').textContent=rate===null?'Waiting for tick data…':help[active]+' Historical occurrence in this sample: '+(rate*100).toFixed(1)+'% ('+Math.round(rate*n)+' of '+n+' ticks). This is not the probability of the next tick.';
+ $('analysisTitle').textContent=active+' analysis';
+ $('analysisText').textContent=help[active]+' '+(rate===null?'Waiting for genuine tick data.':'Observed frequency: '+(rate*100).toFixed(1)+'% across '+n+' genuine ticks.');
+ $('resultLabel').textContent='ANALYSIS STATUS · '+active.toUpperCase()+' MODE';
+ $('digit').textContent='WAIT';
+ $('resultText').textContent=n<MIN_SAMPLE?'Collecting genuine market data. At least '+MIN_SAMPLE+' ticks are required before the sample is considered ready.':'Historical sample ready. No validated predictive edge has been established, so no TRADE signal is issued.';
+ $('lastCount').title=last?'Last digit from latest genuine tick':'No live tick yet';
+}
+document.querySelectorAll('.contract').forEach(b=>b.addEventListener('click',()=>{
+ active=b.dataset.contract;document.querySelectorAll('.contract').forEach(x=>{const on=x===b;x.classList.toggle('active',on);x.setAttribute('aria-pressed',String(on));});
+ $('digitField').classList.toggle('hidden',!(active==='Matches'||active==='Differs'));
+ $('barrierField').classList.toggle('hidden',!(active==='Under'||active==='Over'));
+ $('contractHelp').textContent=help[active];render();
+}));
+$('market').addEventListener('change',changeSymbol);
 $('generate').addEventListener('click',()=>{
-$('digit').textContent='WAIT';
-$('resultText').textContent='Signal withheld: no verified market tick data is available. APEX QUANT will not generate random digits or pretend they are predictions.';
-render();
+ render();
+ $('resultText').textContent=ticks.length<MIN_SAMPLE?'WAIT: insufficient genuine tick history. Continue collecting live ticks.':'WAIT: '+MIN_SAMPLE+' or more genuine ticks are loaded, but historical frequency alone is not a validated predictive signal.';
 });
-$('market').addEventListener('change',render);
-$('targetDigit').addEventListener('change',()=>{if(active==='Matches'||active==='Differs')$('analysisText').textContent=help[active]+' Selected digit: '+$('targetDigit').value+'. No signal without genuine tick data.';});
-$('barrier').addEventListener('change',()=>{if(active==='Under'||active==='Over')$('analysisText').textContent=help[active]+' Selected barrier: '+$('barrier').value+'. No signal without genuine tick data.';});
-$('clear').addEventListener('click',()=>{logs[storeKey()]=[];save();render();});
-render();
+$('targetDigit').addEventListener('change',render);
+$('barrier').addEventListener('change',render);
+$('clear').addEventListener('click',()=>{ $('history').innerHTML='<span class="empty">No manually confirmed signals are recorded.</span>';});
+$('contractHelp').textContent=help[active];
+$('analysisText').textContent=help[active]+' Waiting for genuine Deriv market ticks.';
+render();connect();
+window.addEventListener('beforeunload',()=>{if(ws)ws.close();clearTimeout(reconnectTimer);});
 })();
 </script>
 </body></html>
