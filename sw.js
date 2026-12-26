@@ -1,4 +1,4 @@
-const CACHE='apex-quant-matches-v8';
+const CACHE='apex-quant-matches-v9';
 const FILES=['./','./index.html','./apex.html','./manifest.json'];
 self.addEventListener('install',event=>{self.skipWaiting();event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith('deriv-intelligence-')||key.startsWith('apex-quant-'))&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
